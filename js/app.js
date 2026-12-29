@@ -1,6 +1,6 @@
-// 同济版《高等数学（上册）》第 1–7 章深度思维研习站 — Main SPA Controller
+// 同济版《高等数学（上册）》第 1–7 章深度思维研习站 v2.0 — Main SPA Controller
 // Zero external dependencies, 100% file:// safe, hash routing.
-// Isolated namespace: window.CALC_DATA / CALC_MATH / CALC_MD / CALC_STORE / CALC_LAB / CALC_SIDECAR
+// Isolated namespace: window.CALC_DATA / CALC_MATH / CALC_MD / CALC_STORE / CALC_PAD / CALC_WORKSHOP / CALC_LAB / CALC_SIDECAR
 (function () {
   "use strict";
 
@@ -8,6 +8,8 @@
   const MATH = window.CALC_MATH;
   const MD = window.CALC_MD;
   const STORE = window.CALC_STORE;
+  const PAD = window.CALC_PAD;
+  const WORKSHOP = window.CALC_WORKSHOP;
   const LAB = window.CALC_LAB;
   const VIEW = document.getElementById("view");
   const TOAST = document.getElementById("toast");
@@ -32,6 +34,7 @@
       const fn = activeCleanups.pop();
       try { fn(); } catch (e) {}
     }
+    if (PAD && typeof PAD.closeFullscreen === "function") PAD.closeFullscreen();
   }
 
   let toastTimer = null;
@@ -91,7 +94,20 @@
 
   function getChapter(id) { return DATA.chapters.find(function (c) { return c.id === id; }) || null; }
   function getProblem(id) { return DATA.problems.find(function (p) { return p.id === id; }) || null; }
-  function getDeck(id) { return DATA.flashcardDecks.find(function (d) { return d.id === id; }) || null; }
+
+  function stemLookup(padKey) {
+    const m = String(padKey || "").match(/^q:(q\d+)$/);
+    if (m) {
+      const p = getProblem(m[1]);
+      return p ? ("<strong>" + p.id.toUpperCase() + " · " + esc(p.title) + "</strong><div>" + md(p.stem) + "</div>") : "";
+    }
+    const mb = String(padKey || "").match(/^bz:(bz\d+)$/);
+    if (mb) {
+      const bz = DATA.workshop.blitzQuestions.find(function (x) { return x.id === mb[1]; });
+      return bz ? mm(bz.prompt) : "";
+    }
+    return "";
+  }
 
   function shuffle(arr) {
     const a = arr.slice();
@@ -102,12 +118,9 @@
     return a;
   }
 
-  function countDueCards() {
-    return DATA.flashcards.filter(function (c) { return STORE.isDue("fc:" + c.id); }).length;
-  }
-
-  function countMasteredCards() {
-    return DATA.flashcards.filter(function (c) { return STORE.isMastered("fc:" + c.id); }).length;
+  function countPracticedProblems() {
+    const qs = STORE.getState().questions;
+    return DATA.problems.filter(function (p) { return qs[p.id] && qs[p.id].attempts > 0; }).length;
   }
 
   function countWrongProblems() {
@@ -118,6 +131,15 @@
   function countStarredFormulas() {
     const fs = STORE.getState().formulaStars;
     return DATA.formulas.filter(function (f) { return Boolean(fs[f.id]); }).length;
+  }
+
+  function countWorkshopDone() {
+    const wd = STORE.getState().workshopDone || {};
+    const all = DATA.workshop.firstMoves.concat(DATA.workshop.clinicCases);
+    return {
+      done: all.filter(function (x) { return Boolean(wd[x.id]); }).length,
+      total: all.length,
+    };
   }
 
   function computeDimProgress() {
@@ -145,23 +167,6 @@
     };
   }
 
-  function bindFlashcardKeys(isFlipped, onFlip, onRate) {
-    function handler(e) {
-      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.code === "Space") {
-        e.preventDefault();
-        if (!isFlipped()) onFlip();
-        return;
-      }
-      if (isFlipped() && ["1", "2", "3", "4"].indexOf(e.key) !== -1) {
-        onRate(e.key);
-      }
-    }
-    window.addEventListener("keydown", handler);
-    registerCleanup(function () { window.removeEventListener("keydown", handler); });
-  }
-
   // Reusable Formula Card renderer
   function renderFormulaCardHtml(f, maskedGlobal) {
     const st = STORE.getState();
@@ -173,9 +178,9 @@
       '  <div class="row-between">' +
       '    <div class="row"><span class="badge accent">' + (ch ? "Ch " + ch.num : f.chapter) + '</span><span class="badge">' + esc(f.group) + "</span>" + (f.highFreq ? '<span class="badge gold">高频</span>' : "") + "</div>" +
       '    <div class="row">' +
-      '      <button type="button" class="star-btn' + (isMast ? " on" : "") + '" data-fmast="' + f.id + '" title="标记已吃透">' + (isMast ? "✓ 已掌握" : "○ 未标记") + "</button>" +
-      '      <button type="button" class="star-btn' + (isStar ? " on" : "") + '" data-fstar="' + f.id + '" title="收藏薄弱公式">' + (isStar ? "★ 已收藏" : "☆ 收藏") + "</button>" +
-      '      <button type="button" class="btn sm" data-fcopy="' + f.id + '" title="复制 LaTeX">复制</button>' +
+      '      <button type="button" class="star-btn' + (isMast ? " on" : "") + '" data-fmast="' + f.id + '">' + (isMast ? "✓ 已掌握" : "○ 未标记") + "</button>" +
+      '      <button type="button" class="star-btn' + (isStar ? " on" : "") + '" data-fstar="' + f.id + '">' + (isStar ? "★ 已收藏" : "☆ 收藏") + "</button>" +
+      '      <button type="button" class="btn sm" data-fcopy="' + f.id + '">复制</button>' +
       "    </div>" +
       "  </div>" +
       '  <div style="font-weight:700;font-size:14px;">' + esc(f.name) + "</div>" +
@@ -226,85 +231,12 @@
     });
   }
 
-  // Reusable Scratchpad Canvas Binder
-  function initScratchpad(canvas, btnUndo, btnClear) {
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.max(260, Math.round(rect.width || 320));
-    const h = 220;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    canvas.style.height = h + "px";
-    ctx.scale(dpr, dpr);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 2.2;
-
-    const strokes = [];
-    let current = null;
-
-    function getStrokeColor() {
-      const dark = document.documentElement.getAttribute("data-theme") === "dark" ||
-        (document.documentElement.getAttribute("data-theme") !== "light" &&
-          window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      return dark ? "#e9d5ff" : "#3b0764";
-    }
-
-    function redraw() {
-      ctx.clearRect(0, 0, w, h);
-      strokes.forEach(function (st) {
-        if (!st.pts.length) return;
-        ctx.strokeStyle = st.color;
-        ctx.beginPath();
-        ctx.moveTo(st.pts[0][0], st.pts[0][1]);
-        for (let i = 1; i < st.pts.length; i++) ctx.lineTo(st.pts[i][0], st.pts[i][1]);
-        ctx.stroke();
-      });
-    }
-
-    function posOf(e) {
-      const r = canvas.getBoundingClientRect();
-      return [e.clientX - r.left, e.clientY - r.top];
-    }
-
-    canvas.addEventListener("pointerdown", function (e) {
-      canvas.setPointerCapture(e.pointerId);
-      const pt = posOf(e);
-      current = { color: getStrokeColor(), pts: [pt] };
-      strokes.push(current);
-      ctx.strokeStyle = current.color;
-      ctx.beginPath();
-      ctx.arc(pt[0], pt[1], 1.1, 0, Math.PI * 2);
-      ctx.fillStyle = current.color;
-      ctx.fill();
-    });
-    canvas.addEventListener("pointermove", function (e) {
-      if (!current) return;
-      const pt = posOf(e);
-      const prev = current.pts[current.pts.length - 1];
-      current.pts.push(pt);
-      ctx.strokeStyle = current.color;
-      ctx.beginPath();
-      ctx.moveTo(prev[0], prev[1]);
-      ctx.lineTo(pt[0], pt[1]);
-      ctx.stroke();
-    });
-    function endStroke() { current = null; }
-    canvas.addEventListener("pointerup", endStroke);
-    canvas.addEventListener("pointercancel", endStroke);
-
-    if (btnUndo) btnUndo.addEventListener("click", function () { strokes.pop(); redraw(); });
-    if (btnClear) btnClear.addEventListener("click", function () { strokes.length = 0; redraw(); });
-  }
-
-  // Launch action from Level
   function launchLevel(lv) {
     const t = lv.target || {};
     if (lv.readType === "blitz") { location.hash = "#/blitz"; return; }
     if (lv.readType === "mock") { location.hash = "#/mock"; return; }
     if (lv.readType === "lab" && t.labMode) { labModeState = t.labMode; location.hash = "#/lab"; return; }
+    if (t.workshopTab) { WORKSHOP.setTab(t.workshopTab); location.hash = "#/workshop"; return; }
     if (lv.readType === "formulas") {
       fState.chapter = t.chapter || "all";
       fState.group = t.group || "all";
@@ -312,8 +244,7 @@
       return;
     }
     if (t.qids && t.qids.length) { location.hash = "#/q/" + t.qids[0]; return; }
-    if (t.deckId) { cState.deck = t.deckId; location.hash = "#/cards"; return; }
-    location.hash = "#/formulas";
+    location.hash = "#/workshop";
   }
 
   // ==========================================================
@@ -323,8 +254,8 @@
     setActiveNav("home");
     const st = STORE.getState();
     const lvDone = DATA.levels.filter(function (l) { return Boolean(st.levelsDone[l.id]); }).length;
-    const dueCnt = countDueCards();
-    const mastCnt = countMasteredCards();
+    const pracCnt = countPracticedProblems();
+    const ws = countWorkshopDone();
     const wrongCnt = countWrongProblems();
     const starCnt = countStarredFormulas();
     const lastMock = st.mockHistory[0] ? st.mockHistory[0].weightedPct.toFixed(0) + "%" : "—";
@@ -333,19 +264,19 @@
     let html = "";
     html += '<section class="card hero-card stack">';
     html += '  <div class="row-between">';
-    html += '    <div><div class="badge gold">同济版《高等数学·上册》第 1–7 章（已学完微分方程）</div>';
-    html += '    <h1 style="margin:6px 0 4px;font-size:18px;line-height:1.3;">从“死背公式”升级到“看穿本质与破题直觉”</h1>';
-    html += '    <div class="small muted">' + DATA.formulas.length + " 条完整公式 · 5 大动态几何实验室 · " + DATA.flashcards.length + " 张 SRS 闪卡 · " + DATA.problems.length + " 道经典母题 · 3 套全真模拟卷</div></div>";
+    html += '    <div><div class="badge gold">v2.0 · 同济《高等数学·上册》第 1–7 章（含微分方程）</div>';
+    html += '    <h1 style="margin:6px 0 4px;font-size:18px;line-height:1.3;">从“被动看卡”升级为“手绘演算 + 破题推演”</h1>';
+    html += '    <div class="small muted">' + DATA.problems.length + " 道经典母题 · 全题目超大/全屏手绘草稿板 · 推演工坊 (" + ws.total + " 关 + 推演器) · " + DATA.formulas.length + " 公式 · 5 套模拟卷</div></div>";
     html += "  </div>";
     html += '  <div class="row">';
-    html += '    <a class="btn primary" href="#/formulas">📐 公式全集自测</a>';
-    html += '    <a class="btn gold" href="#/lab">🔬 几何直觉实验室</a>';
+    html += '    <a class="btn primary" href="#/bank">📚 ' + DATA.problems.length + ' 道母题精练</a>';
+    html += '    <a class="btn gold" href="#/workshop">⚡ 推演工坊</a>';
+    html += '    <a class="btn" href="#/formulas">📐 公式全集</a>';
+    html += '    <a class="btn" href="#/lab">🔬 几何实验室</a>';
     html += '    <a class="btn" href="#/mock">📝 模拟考场</a>';
-    html += '    <a class="btn" href="#/blitz">⚡ 8 秒盲测</a>';
     html += "  </div>";
     html += "</section>";
 
-    // 7-Chapter Quick Grid
     html += '<section class="card stack">';
     html += '  <div class="card-title"><span>七章知识导学与薄弱定位</span><a class="small" href="#/guide">知识因果全景 →</a></div>';
     html += '  <div class="ch-grid">';
@@ -361,27 +292,24 @@
     html += "  </div>";
     html += "</section>";
 
-    // Stats strip
     html += '<section class="grid-4">';
     html += '  <div class="stat-card"><span class="small muted">连续学习</span><span class="stat-num">' + STORE.getStreak() + ' <small class="small muted">天</small></span></div>';
-    html += '  <div class="stat-card"><span class="small muted">关卡进度</span><span class="stat-num">' + lvDone + "/" + DATA.levels.length + "</span></div>";
-    html += '  <div class="stat-card"><span class="small muted">待刷闪卡 / 已熟</span><span class="stat-num">' + dueCnt + ' <small class="small muted">/ ' + mastCnt + "</small></span></div>";
-    html += '  <div class="stat-card"><span class="small muted">收藏 / 错题 / 模考</span><span class="stat-num">' + starCnt + '·' + wrongCnt + ' <small class="small muted">' + lastMock + "</small></span></div>";
+    html += '  <div class="stat-card"><span class="small muted">母题进度</span><span class="stat-num">' + pracCnt + "/" + DATA.problems.length + "</span></div>";
+    html += '  <div class="stat-card"><span class="small muted">工坊通关</span><span class="stat-num">' + ws.done + "/" + ws.total + "</span></div>";
+    html += '  <div class="stat-card"><span class="small muted">收藏 / 错题 / 模考</span><span class="stat-num">' + starCnt + "·" + wrongCnt + ' <small class="small muted">' + lastMock + "</small></span></div>";
     html += "</section>";
 
-    // 4-Dimension Progress
     html += '<section class="card stack">';
     html += '  <div class="card-title"><span>四大数学能力维度进度</span><div class="row"><a class="btn sm" href="#/sprint/5">5m 冲刺</a><a class="btn sm" href="#/sprint/10">10m 冲刺</a><a class="btn sm primary" href="#/sprint/15">15m 冲刺</a></div></div>';
     html += '  <div class="grid-2">';
     ["concept", "compute", "model", "proof"].forEach(function (dim) {
       const d = dims[dim];
-      html += '<div><div class="row-between small"><strong>' + DIM_SHORT[dim] + ' · ' + DIM_LABEL[dim] + '</strong><span class="muted">' + d.done + "/" + d.total + " 题</span></div>";
+      html += '<div><div class="row-between small"><strong>' + DIM_SHORT[dim] + " · " + DIM_LABEL[dim] + '</strong><span class="muted">' + d.done + "/" + d.total + " 题</span></div>";
       html += '<div class="progress-track"><div class="progress-fill ' + dim + '" style="width:' + d.pct + '%"></div></div></div>';
     });
     html += "  </div>";
     html += "</section>";
 
-    // 21 Micro-Levels
     html += '<section class="card stack">';
     html += '  <div class="card-title"><span>21 个渐进通关微关卡（Ch 1 → Ch 7 → 模考）</span><span class="small muted">已完成 ' + lvDone + "/" + DATA.levels.length + "</span></div>";
     let curStage = "";
@@ -437,7 +365,7 @@
     html += '  <div class="signal-box"><strong>本质洞察：</strong>' + mm(ch.essence) + "</div>";
     html += '  <div class="row">';
     html += '    <button class="btn primary" id="chGoLab">🔬 打开本章几何实验</button>';
-    html += '    <button class="btn" id="chGoCards">🗂 刷本章闪卡</button>';
+    html += '    <a class="btn gold" href="#/workshop">⚡ 推演工坊排雷</a>';
     html += '    <label class="toggle-label"><input type="checkbox" id="chMask"' + (mask ? " checked" : "") + "> 🙈 遮住公式自测</label>";
     html += "  </div>";
     html += "</section>";
@@ -450,10 +378,15 @@
     ch.traps.forEach(function (tr) { html += '<div class="pitfall-box small">' + mm(tr) + "</div>"; });
     html += "</section>";
 
-    html += '<section class="card stack"><div class="card-title"><span>本章经典母题 (' + chProblems.length + ' 题)</span></div><div class="stack">';
+    html += '<section class="card stack"><div class="card-title"><span>本章经典母题 (' + chProblems.length + ' 题 · 每题均含手绘草稿板)</span></div><div class="stack">';
     chProblems.forEach(function (p) {
       const qRec = STORE.getState().questions[p.id];
-      html += '<a class="q-list-item" href="#/q/' + p.id + '"><div class="row-between"><span class="row"><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + '</span></span>' + (qRec ? '<span class="badge ' + (qRec.wrong ? "bad" : "ok") + '">' + (qRec.wrong ? "错题" : qRec.bestScore + "%") + "</span>" : "") + '</div><div class="q-title">' + esc(p.title) + "</div></a>";
+      html += '<div class="q-list-item">';
+      html += '  <div class="row-between"><span class="row"><span class="badge accent">' + p.id.toUpperCase() + '</span><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + "</span></span>" + (qRec ? '<span class="badge ' + (qRec.wrong ? "bad" : "ok") + '">' + (qRec.wrong ? "错题" : qRec.bestScore + "%") + "</span>" : "") + "</div>";
+      html += '  <a class="q-title" href="#/q/' + p.id + '" style="color:var(--text);">' + esc(p.title) + "</a>";
+      html += '  <div class="small muted">' + mm(p.stem.slice(0, 100)) + (p.stem.length > 100 ? "…" : "") + "</div>";
+      html += PAD.inlineHtml("q:" + p.id, { open: false });
+      html += "</div>";
     });
     html += "</div></section>";
 
@@ -463,8 +396,8 @@
 
     VIEW.innerHTML = html;
     bindFormulaCardActions(VIEW);
+    PAD.bind(VIEW, stemLookup);
     document.getElementById("chGoLab").addEventListener("click", function () { labModeState = ch.labMode; location.hash = "#/lab"; });
-    document.getElementById("chGoCards").addEventListener("click", function () { cState.chapter = ch.id; cState.deck = "all"; location.hash = "#/cards"; });
     document.getElementById("chMask").addEventListener("change", function (e) { STORE.setPref("maskFormulas", e.target.checked); renderChapter(chId); });
   }
 
@@ -548,7 +481,7 @@
   // ==========================================================
   function renderMethods() {
     setActiveNav("methods");
-    let html = '<section class="card hero-card stack"><div class="card-title"><span>看到什么 → 想到什么：8 大破题决策树</span><span class="badge gold">深层条件反射</span></div><div class="small muted">考场卡壳往往不是不会算，而是第一步选错了方向。每棵树均直连对应经典母题，建议边看边点开演练。</div></section>';
+    let html = '<section class="card hero-card stack"><div class="card-title"><span>看到什么 → 想到什么：8 大破题决策树</span><span class="badge gold">深层条件反射</span></div><div class="small muted">考场卡壳往往不是不会算，而是第一步选错了方向。每棵树均直连对应经典母题与推演工坊。</div></section>';
 
     DATA.methods.trees.forEach(function (tr) {
       const ch = getChapter(tr.chapter);
@@ -577,7 +510,15 @@
   }
 
   // ==========================================================
-  // VIEW 5: INTERACTIVE SVG CALCULUS LAB (#/lab)
+  // VIEW 5: 推演工坊 (#/workshop) — Replaces Flashcards!
+  // ==========================================================
+  function renderWorkshop() {
+    setActiveNav("workshop");
+    WORKSHOP.render(VIEW, DATA, STORE);
+  }
+
+  // ==========================================================
+  // VIEW 6: INTERACTIVE SVG CALCULUS LAB (#/lab)
   // ==========================================================
   let labModeState = "taylor";
 
@@ -608,178 +549,52 @@
   }
 
   // ==========================================================
-  // VIEW 6: SRS FLASHCARDS (#/cards)
-  // ==========================================================
-  let cState = { chapter: "all", deck: "all", dueOnly: false, idx: 0, flipped: false };
-
-  function renderCards() {
-    setActiveNav("cards");
-    const st = STORE.getState();
-    const dir = st.uiPrefs.cardDir || "prompt2ans";
-    const timed = Boolean(st.uiPrefs.timerChallenge);
-
-    const pool = DATA.flashcards.filter(function (c) {
-      if (cState.chapter !== "all" && c.chapter !== cState.chapter) return false;
-      if (cState.deck !== "all" && c.deckId !== cState.deck) return false;
-      if (cState.dueOnly && !STORE.isDue("fc:" + c.id)) return false;
-      return true;
-    });
-
-    if (cState.idx >= pool.length) cState.idx = 0;
-    const card = pool[cState.idx] || null;
-
-    let html = '<section class="card stack">';
-    html += '  <div class="card-title"><span>Leitner 5 盒间隔重复闪卡</span><span class="badge accent">' + (pool.length ? (cState.idx + 1) + "/" + pool.length : "0/0") + "</span></div>";
-    html += '  <div class="filter-bar">';
-    html += '    <select id="cCh"><option value="all">全部章节</option>';
-    DATA.chapters.forEach(function (ch) {
-      html += '<option value="' + ch.id + '"' + (cState.chapter === ch.id ? " selected" : "") + ">Ch " + ch.num + " · " + esc(ch.short) + "</option>";
-    });
-    html += "    </select>";
-    html += '    <select id="cDeck"><option value="all">全部卡包 (' + DATA.flashcards.length + ")</option>";
-    DATA.flashcardDecks.forEach(function (d) {
-      html += '<option value="' + d.id + '"' + (cState.deck === d.id ? " selected" : "") + ">" + esc(d.name) + "</option>";
-    });
-    html += "    </select>";
-    html += "  </div>";
-    html += '  <div class="row-between">';
-    html += '    <div class="row">';
-    html += '      <label class="toggle-label"><input type="checkbox" id="cDue"' + (cState.dueOnly ? " checked" : "") + "> 仅看到期</label>";
-    html += '      <label class="toggle-label"><input type="checkbox" id="cDir"' + (dir === "ans2prompt" ? " checked" : "") + "> 反向：公式→题眼</label>";
-    html += '      <label class="toggle-label"><input type="checkbox" id="cTimer"' + (timed ? " checked" : "") + "> 8 秒限时</label>";
-    html += "    </div>";
-    html += timed && card ? '<span id="cCountdown" class="countdown-ring">8s</span>' : "";
-    html += "  </div>";
-    html += "</section>";
-
-    if (!card) {
-      html += '<section class="card empty-state">🎉 当前筛选范围的到期闪卡已全部刷完！<br><br><button class="btn primary" id="cShowAll">切换查看全部卡片</button></section>';
-      VIEW.innerHTML = html;
-      const b = document.getElementById("cShowAll");
-      if (b) b.addEventListener("click", function () { cState.dueOnly = false; renderCards(); });
-    } else {
-      const srs = st.srs["fc:" + card.id] || { box: 1, reviews: 0 };
-      const dk = getDeck(card.deckId);
-      const frontTxt = dir === "ans2prompt" ? card.back : card.front;
-      const backTxt = dir === "ans2prompt" ? card.front : card.back;
-
-      html += '<section id="cFlip" class="card flashcard' + (cState.flipped ? " flipped" : "") + '">';
-      html += '  <div class="row"><span class="badge accent">' + esc(dk ? dk.name : card.deckId) + '</span><span class="badge gold">Box ' + srs.box + '</span><span class="badge">Ch ' + card.chapter.replace("ch", "") + "</span></div>";
-      html += '  <div class="fc-prompt">' + mm(frontTxt) + "</div>";
-      if (cState.flipped) {
-        html += '  <div class="fc-answer">' + mm(backTxt) + "</div>";
-        if (card.note) html += '  <div class="fc-note">💡 ' + mm(card.note) + "</div>";
-      } else {
-        html += '  <div class="small muted">点击卡片或按空格键 Space 翻面自查</div>';
-      }
-      html += "</section>";
-
-      if (cState.flipped) {
-        html += '<div class="srs-bar">';
-        html += '  <button class="btn bad" data-rate="again">1 重来</button>';
-        html += '  <button class="btn warn" data-rate="hard">2 困难</button>';
-        html += '  <button class="btn ok" data-rate="good">3 记得</button>';
-        html += '  <button class="btn primary" data-rate="easy">4 简单</button>';
-        html += "</div>";
-      } else {
-        html += '<button class="btn primary block" id="cRevealBtn">显示答案 (Space)</button>';
-      }
-
-      VIEW.innerHTML = html;
-
-      function doFlip() {
-        cState.flipped = true;
-        renderCards();
-      }
-      function doRate(rating) {
-        STORE.rateSrs("fc:" + card.id, rating);
-        cState.flipped = false;
-        if (!cState.dueOnly) cState.idx = (cState.idx + 1) % pool.length;
-        renderCards();
-      }
-
-      document.getElementById("cFlip").addEventListener("click", function () { if (!cState.flipped) doFlip(); });
-      const rv = document.getElementById("cRevealBtn");
-      if (rv) rv.addEventListener("click", doFlip);
-      VIEW.querySelectorAll("[data-rate]").forEach(function (btn) {
-        btn.addEventListener("click", function () { doRate(btn.getAttribute("data-rate")); });
-      });
-      bindFlashcardKeys(
-        function () { return cState.flipped; },
-        doFlip,
-        function (k) { doRate({ "1": "again", "2": "hard", "3": "good", "4": "easy" }[k]); }
-      );
-
-      if (timed && !cState.flipped) {
-        let left = 8;
-        const cdEl = document.getElementById("cCountdown");
-        const iv = setInterval(function () {
-          left--;
-          if (cdEl) {
-            cdEl.textContent = Math.max(0, left) + "s";
-            cdEl.classList.toggle("warn", left <= 4 && left > 2);
-            cdEl.classList.toggle("urgent", left <= 2);
-          }
-          if (left <= 0) { clearInterval(iv); doFlip(); }
-        }, 1000);
-        registerCleanup(function () { clearInterval(iv); });
-      }
-    }
-
-    document.getElementById("cCh").addEventListener("change", function (e) { cState.chapter = e.target.value; cState.idx = 0; cState.flipped = false; renderCards(); });
-    document.getElementById("cDeck").addEventListener("change", function (e) { cState.deck = e.target.value; cState.idx = 0; cState.flipped = false; renderCards(); });
-    document.getElementById("cDue").addEventListener("change", function (e) { cState.dueOnly = e.target.checked; cState.idx = 0; cState.flipped = false; renderCards(); });
-    document.getElementById("cDir").addEventListener("change", function (e) { STORE.setPref("cardDir", e.target.checked ? "ans2prompt" : "prompt2ans"); cState.flipped = false; renderCards(); });
-    document.getElementById("cTimer").addEventListener("change", function (e) { STORE.setPref("timerChallenge", e.target.checked); renderCards(); });
-  }
-
-  // ==========================================================
-  // VIEW 7: 8-SECOND FORMULA BLITZ (#/blitz)
+  // VIEW 7: OBJECTIVE 4-CHOICE BLITZ (#/blitz)
   // ==========================================================
   let bState = null;
 
-  function startBlitz(customCards) {
-    const cards = customCards ? shuffle(customCards) : shuffle(DATA.flashcards).slice(0, 15);
-    bState = { cards: cards, idx: 0, flipped: false, right: 0, missed: [], done: false };
+  function startBlitz(customItems) {
+    const items = customItems ? shuffle(customItems) : shuffle(DATA.workshop.blitzQuestions).slice(0, 15);
+    bState = { items: items, idx: 0, picked: null, right: 0, missed: [], done: false };
     renderBlitz();
   }
 
   function renderBlitz() {
     setActiveNav("blitz");
+    const allBz = DATA.workshop.blitzQuestions;
     if (!bState) {
       let html = '<section class="card hero-card stack">';
-      html += '  <div class="card-title"><span>⚡ 15 题 8 秒公式与陷阱极速盲测</span><span class="badge gold">达标线 ≥ 13/15</span></div>';
-      html += '  <p class="small muted">从全册 90 张闪卡中随机抽取 15 题（也可单选一章专项猛刷），每题 8 秒倒计时自动翻面，检验你的条件反射速度！</p>';
+      html += '  <div class="card-title"><span>⚡ 客观四选一快斩盲测（' + allBz.length + ' 题库）</span><span class="badge gold">12s 自动判分 · 达标 ≥ 13/15</span></div>';
+      html += '  <p class="small muted">告别被动翻卡！直接从 4 个干扰项中秒选正解，每题即时自动判分并附带易错解析与草稿板。</p>';
       html += '  <div class="row">';
-      html += '    <button class="btn primary" id="bzStartAll">开始全册 15 题盲测</button>';
+      html += '    <button class="btn primary" id="bzStartAll">开始全册 15 题快斩</button>';
       html += '    <select id="bzCh"><option value="ch1">专项 Ch 1 极限</option><option value="ch2">专项 Ch 2 导数</option><option value="ch3">专项 Ch 3 中值/泰勒</option><option value="ch4">专项 Ch 4 不定积分</option><option value="ch5">专项 Ch 5 定积分</option><option value="ch6">专项 Ch 6 应用</option><option value="ch7" selected>专项 Ch 7 微分方程</option></select>';
-      html += '    <button class="btn gold" id="bzStartCh">开始单章盲测</button>';
+      html += '    <button class="btn gold" id="bzStartCh">开始本章快斩</button>';
       html += "  </div>";
       html += "</section>";
       VIEW.innerHTML = html;
       document.getElementById("bzStartAll").addEventListener("click", function () { startBlitz(null); });
       document.getElementById("bzStartCh").addEventListener("click", function () {
         const ch = document.getElementById("bzCh").value;
-        const pool = DATA.flashcards.filter(function (c) { return c.chapter === ch; });
-        startBlitz(pool.slice(0, 15));
+        startBlitz(allBz.filter(function (c) { return c.chapter === ch; }));
       });
       return;
     }
 
     if (bState.done) {
-      const total = bState.cards.length;
+      const total = bState.items.length;
       const pass = bState.right >= Math.ceil(total * 0.85);
       let html = '<section class="card stack">';
-      html += '  <div class="score-banner"><div><div class="small muted">盲测结果</div><strong style="font-size:22px;">' + bState.right + " / " + total + '</strong></div><span class="badge ' + (pass ? "ok" : "warn") + '">' + (pass ? "🎉 通关！反应速度达标" : "再冲一轮强化薄弱项") + "</span></div>";
+      html += '  <div class="score-banner"><div><div class="small muted">快斩盲测成绩</div><strong style="font-size:24px;">' + bState.right + " / " + total + '</strong></div><span class="badge ' + (pass ? "ok" : "warn") + '">' + (pass ? "🎉 通关！反应速度达标" : "再冲一轮消灭盲点") + "</span></div>";
       html += '  <div class="row">';
       if (pass && total >= 15) html += '<button class="btn ok" id="bzMarkLv">✓ 标记关 20 已完成</button>';
       if (bState.missed.length) html += '<button class="btn warn" id="bzRetryMissed">🔁 仅重测错题 (' + bState.missed.length + ")</button>";
-      html += '    <button class="btn primary" id="bzRestart">再来一轮全册盲测</button>';
+      html += '    <button class="btn primary" id="bzRestart">再来一轮全册快斩</button>';
       html += "  </div>";
       if (bState.missed.length) {
-        html += '<div class="stack"><div class="stage-heading">本轮记混卡片</div>';
+        html += '<div class="stack"><div class="stage-heading">本轮错题解析</div>';
         bState.missed.forEach(function (c) {
-          html += '<div class="formula-card"><div class="small"><strong>问：</strong>' + mm(c.front) + '</div><div class="small" style="color:var(--accent);"><strong>答：</strong>' + mm(c.back) + "</div></div>";
+          html += '<div class="formula-card"><div class="small"><strong>问：</strong>' + mm(c.prompt) + '</div><div class="small" style="color:var(--ok);"><strong>正解：</strong>' + mm(c.options[c.answer]) + '</div><div class="small muted">' + mm(c.note) + "</div></div>";
         });
         html += "</div>";
       }
@@ -793,58 +608,73 @@
       return;
     }
 
-    const card = bState.cards[bState.idx];
+    const q = bState.items[bState.idx];
+    const letters = ["A", "B", "C", "D"];
     let html = '<section class="card stack">';
-    html += '  <div class="row-between"><span class="badge accent">第 ' + (bState.idx + 1) + " / " + bState.cards.length + '</span><span id="bzClock" class="countdown-ring">8s</span></div>';
-    html += '  <div class="card flashcard' + (bState.flipped ? " flipped" : "") + '" id="bzCard">';
-    html += '    <div class="fc-prompt">' + mm(card.front) + "</div>";
-    if (bState.flipped) {
-      html += '  <div class="fc-answer">' + mm(card.back) + "</div>";
-      if (card.note) html += '<div class="fc-note">💡 ' + mm(card.note) + "</div>";
-    } else {
-      html += '  <div class="small muted">想到答案后立刻点击翻面自判！</div>';
-    }
+    html += '  <div class="row-between"><span class="badge accent">第 ' + (bState.idx + 1) + " / " + bState.items.length + ' · Ch ' + q.chapter.replace("ch", "") + '</span><span id="bzClock" class="countdown-ring">12s</span></div>';
+    html += '  <div style="font-size:16px;font-weight:700;line-height:1.5;">' + mm(q.prompt) + "</div>";
+    html += '  <div class="stack">';
+    q.options.forEach(function (opt, i) {
+      let cls = "ws-opt";
+      if (bState.picked !== null) {
+        if (i === q.answer) cls += " correct";
+        else if (i === bState.picked) cls += " wrong";
+      }
+      html += '<button type="button" class="' + cls + '" data-bzopt="' + i + '"' + (bState.picked !== null ? " disabled" : "") + '><span class="ws-letter">' + letters[i] + '</span><span class="ws-opt-txt">' + mm(opt) + "</span></button>";
+    });
     html += "  </div>";
-    if (bState.flipped) {
-      html += '<div class="grid-2"><button class="btn bad" id="bzNo">✗ 记混 / 慢了</button><button class="btn ok" id="bzYes">✓ 稳对！</button></div>';
-    } else {
-      html += '<button class="btn primary block" id="bzFlip">揭晓答案</button>';
+    if (bState.picked !== null) {
+      const ok = bState.picked === q.answer;
+      html += '<div class="' + (ok ? "hint-box" : "pitfall-box") + ' small"><strong>' + (ok ? "✅ 秒对！" : bState.picked === -1 ? "⏱ 超时！" : "✗ 选错了！") + "</strong> " + mm(q.note) + "</div>";
+      html += '<button class="btn primary block" id="bzNext">' + (bState.idx + 1 >= bState.items.length ? "查看成绩单 →" : "下一题 →") + "</button>";
     }
+    html += PAD.inlineHtml("bz:" + q.id, { open: false });
     html += "</section>";
 
     VIEW.innerHTML = html;
-    function flip() { bState.flipped = true; renderBlitz(); }
-    function judge(ok) {
-      if (ok) { bState.right++; STORE.rateSrs("fc:" + card.id, "good"); }
-      else { bState.missed.push(card); STORE.rateSrs("fc:" + card.id, "again"); }
-      bState.idx++;
-      bState.flipped = false;
-      if (bState.idx >= bState.cards.length) bState.done = true;
-      renderBlitz();
-    }
-    document.getElementById("bzCard").addEventListener("click", function () { if (!bState.flipped) flip(); });
-    const fb = document.getElementById("bzFlip"); if (fb) fb.addEventListener("click", flip);
-    const yn = document.getElementById("bzYes"); if (yn) yn.addEventListener("click", function () { judge(true); });
-    const nn = document.getElementById("bzNo"); if (nn) nn.addEventListener("click", function () { judge(false); });
+    PAD.bind(VIEW, stemLookup);
 
-    if (!bState.flipped) {
-      let left = 8;
+    VIEW.querySelectorAll("[data-bzopt]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (bState.picked !== null) return;
+        const pick = Number(btn.getAttribute("data-bzopt"));
+        bState.picked = pick;
+        if (pick === q.answer) bState.right++;
+        else bState.missed.push(q);
+        renderBlitz();
+      });
+    });
+    const nx = document.getElementById("bzNext");
+    if (nx) nx.addEventListener("click", function () {
+      bState.idx++;
+      bState.picked = null;
+      if (bState.idx >= bState.items.length) bState.done = true;
+      renderBlitz();
+    });
+
+    if (bState.picked === null) {
+      let left = 12;
       const cl = document.getElementById("bzClock");
       const iv = setInterval(function () {
         left--;
         if (cl) {
           cl.textContent = Math.max(0, left) + "s";
-          cl.classList.toggle("warn", left <= 4 && left > 2);
+          cl.classList.toggle("warn", left <= 5 && left > 2);
           cl.classList.toggle("urgent", left <= 2);
         }
-        if (left <= 0) { clearInterval(iv); flip(); }
+        if (left <= 0) {
+          clearInterval(iv);
+          bState.picked = -1;
+          bState.missed.push(q);
+          renderBlitz();
+        }
       }, 1000);
       registerCleanup(function () { clearInterval(iv); });
     }
   }
 
   // ==========================================================
-  // VIEW 8: PROBLEM BANK (#/bank) & DEEP SOLVER (#/q/:id)
+  // VIEW 8: PROBLEM BANK (#/bank — 108 problems!) & DEEP SOLVER (#/q/:id)
   // ==========================================================
   let bkState = { chapter: "all", dim: "all", filter: "all", q: "", expand: false };
 
@@ -856,24 +686,25 @@
       if (bkState.dim !== "all" && p.dim !== bkState.dim) return false;
       if (bkState.filter === "hf" && !p.highFreq) return false;
       if (bkState.filter === "wrong" && !(qs[p.id] && qs[p.id].wrong)) return false;
+      if (bkState.filter === "todo" && (qs[p.id] && qs[p.id].attempts > 0)) return false;
       if (bkState.q) {
         const kw = bkState.q.toLowerCase();
-        if ((p.title + " " + p.category + " " + p.stem + " " + p.signal).toLowerCase().indexOf(kw) === -1) return false;
+        if ((p.id + " " + p.title + " " + p.category + " " + p.stem + " " + p.signal).toLowerCase().indexOf(kw) === -1) return false;
       }
       return true;
     });
 
     let html = '<section class="card stack">';
-    html += '  <div class="card-title"><span>经典母题深度精练库</span><span class="badge accent">' + list.length + " / " + DATA.problems.length + " 题</span></div>";
+    html += '  <div class="card-title"><span>经典母题深度精练库（每题均配大草稿板 &amp; 全屏演算）</span><span class="badge accent">' + list.length + " / " + DATA.problems.length + " 题</span></div>";
     html += '  <div class="filter-bar">';
-    html += '    <select id="bkCh"><option value="all">全部章节</option>';
+    html += '    <select id="bkCh"><option value="all">全部章节 (Ch 1–7)</option>';
     DATA.chapters.forEach(function (c) { html += '<option value="' + c.id + '"' + (bkState.chapter === c.id ? " selected" : "") + ">Ch " + c.num + " · " + esc(c.short) + "</option>"; });
     html += "    </select>";
     html += '    <select id="bkDim"><option value="all">全部维度</option>';
     ["concept", "compute", "model", "proof"].forEach(function (d) { html += '<option value="' + d + '"' + (bkState.dim === d ? " selected" : "") + ">" + DIM_LABEL[d] + "</option>"; });
     html += "    </select>";
-    html += '    <select id="bkFlt"><option value="all"' + (bkState.filter === "all" ? " selected" : "") + '>全部题</option><option value="hf"' + (bkState.filter === "hf" ? " selected" : "") + '>🔥 高频必考</option><option value="wrong"' + (bkState.filter === "wrong" ? " selected" : "") + ">❗ 错题本</option></select>";
-    html += '    <input type="search" id="bkQ" placeholder="搜题型 / 关键字…" value="' + esc(bkState.q) + '" />';
+    html += '    <select id="bkFlt"><option value="all"' + (bkState.filter === "all" ? " selected" : "") + '>全部题</option><option value="todo"' + (bkState.filter === "todo" ? " selected" : "") + '>○ 仅看未练</option><option value="hf"' + (bkState.filter === "hf" ? " selected" : "") + '>🔥 高频必考</option><option value="wrong"' + (bkState.filter === "wrong" ? " selected" : "") + ">❗ 错题本</option></select>";
+    html += '    <input type="search" id="bkQ" placeholder="搜题号 / 题型 / 关键字…" value="' + esc(bkState.q) + '" />';
     html += "  </div>";
     html += '  <label class="toggle-label"><input type="checkbox" id="bkExpand"' + (bkState.expand ? " checked" : "") + "> 📖 直接展开全部规范题解（考前速览）</label>";
     html += "</section>";
@@ -885,22 +716,21 @@
       list.forEach(function (p) {
         const rec = qs[p.id];
         html += '<div class="q-list-item">';
-        html += '  <div class="row-between"><span class="row"><span class="badge accent">' + p.id.toUpperCase() + '</span><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + '</span>' + (p.highFreq ? '<span class="badge gold">高频</span>' : "") + "</span>";
+        html += '  <div class="row-between"><span class="row"><span class="badge accent">' + p.id.toUpperCase() + '</span><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + "</span>" + (p.highFreq ? '<span class="badge gold">高频</span>' : "") + "</span>";
         html += rec ? '<span class="badge ' + (rec.wrong ? "bad" : "ok") + '">' + (rec.wrong ? "错题 · " : "已练 · ") + rec.bestScore + "%</span>" : '<span class="small muted">未练</span>';
         html += "  </div>";
         html += '  <a class="q-title" href="#/q/' + p.id + '" style="color:var(--text);">' + esc(p.title) + "</a>";
-        html += '  <div class="small muted">' + mm(p.stem.slice(0, 110)) + (p.stem.length > 110 ? "…" : "") + "</div>";
-        if (bkState.expand) {
-          html += '<div class="sol-box small">' + md(p.solution) + "</div>";
-        } else {
-          html += '<div class="row"><a class="btn sm primary" href="#/q/' + p.id + '">进入深度精练 →</a></div>';
-        }
+        html += '  <div class="small muted">' + mm(p.stem.slice(0, 120)) + (p.stem.length > 120 ? "…" : "") + "</div>";
+        html += '  <div class="row"><a class="btn sm primary" href="#/q/' + p.id + '">进入深度精练 →</a></div>';
+        html += PAD.inlineHtml("q:" + p.id, { open: false });
+        if (bkState.expand) html += '<div class="sol-box small" style="margin-top:6px;">' + md(p.solution) + "</div>";
         html += "</div>";
       });
       html += "</div>";
     }
 
     VIEW.innerHTML = html;
+    PAD.bind(VIEW, stemLookup);
     document.getElementById("bkCh").addEventListener("change", function (e) { bkState.chapter = e.target.value; renderBank(); });
     document.getElementById("bkDim").addEventListener("change", function (e) { bkState.dim = e.target.value; renderBank(); });
     document.getElementById("bkFlt").addEventListener("change", function (e) { bkState.filter = e.target.value; renderBank(); });
@@ -930,7 +760,7 @@
 
     let html = '<section class="card stack">';
     html += '  <div class="row-between">';
-    html += '    <a class="btn sm" href="#/bank">← 母题库</a>';
+    html += '    <a class="btn sm" href="#/bank">← 母题库 (' + DATA.problems.length + " 题)</a>";
     html += '    <div class="row"><span id="qClock" class="countdown-ring">' + fmtTime(p.minutes * 60) + '</span><button class="btn sm" id="qTimerToggle">开始计时</button></div>';
     html += "  </div>";
     html += '  <div class="row"><span class="badge accent">' + p.id.toUpperCase() + '</span><span class="badge">' + (ch ? "Ch " + ch.num + " · " + esc(ch.short) : "") + '</span><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + '</span><span class="badge">' + p.minutes + " min</span>" + (rec && rec.wrong ? '<span class="badge bad">错题本中</span>' : "") + "</div>";
@@ -938,21 +768,14 @@
     html += '  <div style="font-size:14.5px;line-height:1.65;">' + md(p.stem) + "</div>";
     html += "</section>";
 
-    // Progressive 3-Step Hints (No premature spoiler!)
+    // Spacious Scratchpad OPEN BY DEFAULT on every single problem!
+    html += '<section class="card">' + PAD.inlineHtml("q:" + p.id, { open: true, title: "超大演算草稿板（可无限加长 / 全屏带题干演算）" }) + "</section>";
+
+    // Progressive 3-Step Hints
     html += '<section class="card stack">';
-    html += '  <div class="card-title"><span>🧠 深度思考与 3 步渐进提示（先自己想，卡住再点一步）</span><span class="row"><button class="btn sm primary" id="qNextHint">💡 展开第 1 步提示</button></span></div>';
+    html += '  <div class="card-title"><span>🧠 深度思考与 3 步渐进提示（卡住再点一步）</span><span class="row"><button class="btn sm primary" id="qNextHint">💡 展开第 1 步提示</button></span></div>';
     html += '  <div class="signal-box small"><strong>题眼信号：</strong>' + mm(p.signal) + "</div>";
     html += '  <div id="qHintsArea" class="stack"></div>';
-    html += "</section>";
-
-    // Built-in Scratchpad Canvas
-    html += '<section class="card stack">';
-    html += '  <details id="qPadDetails"><summary>✏️ 展开演算草稿纸（支持鼠标 / 触屏手写）</summary>';
-    html += '    <div class="scratchpad-wrap" style="margin-top:8px;">';
-    html += '      <canvas id="qPad" class="scratchpad-canvas" aria-label="草稿纸画板"></canvas>';
-    html += '      <div class="row"><button class="btn sm" type="button" id="qPadUndo">撤销一笔</button><button class="btn sm" type="button" id="qPadClear">清空画板</button></div>';
-    html += "    </div>";
-    html += "  </details>";
     html += "</section>";
 
     // Checkpoints
@@ -970,7 +793,6 @@
     html += "  </div>";
     html += "</section>";
 
-    // Full Solution & Pitfall & Probes
     html += '<section class="card stack">';
     html += '  <details><summary>📖 展开完整规范解答</summary><div class="sol-box" style="margin-top:8px;">' + md(p.solution) + "</div></details>";
     html += '  <div class="pitfall-box small"><strong>⚠ 易错陷阱：</strong>' + mm(p.pitfall) + "</div>";
@@ -986,8 +808,8 @@
     html += "</div></section>";
 
     VIEW.innerHTML = html;
+    PAD.bind(VIEW, stemLookup);
 
-    // Timer
     let rem = p.minutes * 60;
     let tmr = null;
     const clEl = document.getElementById("qClock");
@@ -1006,7 +828,6 @@
     });
     registerCleanup(function () { if (tmr) clearInterval(tmr); });
 
-    // Progressive hints
     let hintStep = 0;
     const hArea = document.getElementById("qHintsArea");
     const hBtn = document.getElementById("qNextHint");
@@ -1025,16 +846,6 @@
       }
     });
 
-    // Scratchpad init when opened
-    let padInited = false;
-    document.getElementById("qPadDetails").addEventListener("toggle", function (e) {
-      if (e.target.open && !padInited) {
-        padInited = true;
-        initScratchpad(document.getElementById("qPad"), document.getElementById("qPadUndo"), document.getElementById("qPadClear"));
-      }
-    });
-
-    // Checkpoints & Rating
     let touched = false;
     function getCpPct() {
       const cbs = VIEW.querySelectorAll("[data-qcp]");
@@ -1059,7 +870,7 @@
   }
 
   // ==========================================================
-  // VIEW 9: MOCK EXAM (#/mock) — Closed-Book Self-Check Lifecycle
+  // VIEW 9: MOCK EXAM (#/mock — 5 full sheets A-E!)
   // ==========================================================
   let mockState = null;
 
@@ -1067,8 +878,7 @@
     let items = [];
     let sheetName = "";
     if (sheetId === "RAND") {
-      const picks = shuffle(DATA.problems).slice(0, 8);
-      items = picks.map(function (p) { return { qid: p.id, dim: p.dim, text: p.title }; });
+      items = shuffle(DATA.problems).slice(0, 8).map(function (p) { return { qid: p.id, dim: p.dim, text: p.title }; });
       sheetName = "随机综合组卷 (8 题)";
     } else if (sheetId === "WRONG") {
       const qs = STORE.getState().questions;
@@ -1087,11 +897,11 @@
       sheetId: sheetId,
       sheetName: sheetName,
       mode: mode || "self",
-      phase: "run", // run | selfcheck | result
+      phase: "run",
       idx: 0,
       items: items,
-      checkedMap: {}, // { qid: { 0: true, ... } }
-      elapsed: {}, // { qid: sec }
+      checkedMap: {},
+      elapsed: {},
       paused: false,
       saved: false,
       notes: "",
@@ -1136,7 +946,7 @@
     if (!mockState) {
       const hist = STORE.getState().mockHistory || [];
       let html = '<section class="card hero-card stack">';
-      html += '  <div class="card-title"><span>期末全真模拟考场（Sheet A / B / C）</span><span class="badge gold">四维加权诊断</span></div>';
+      html += '  <div class="card-title"><span>期末全真模拟考场（' + DATA.mockSheets.length + ' 套 Sheet A–E）</span><span class="badge gold">每题直开超大草稿板</span></div>';
       html += '  <div class="row">';
       html += '    <label class="toggle-label"><input type="radio" name="mockRole" value="self" checked/> 闭卷自测（考后强制采分点核对）</label>';
       html += '    <label class="toggle-label"><input type="radio" name="mockRole" value="review"/> 开卷精研（边做边看提示）</label>';
@@ -1179,22 +989,25 @@
       const p = getProblem(it.qid);
       const sec = ms.elapsed[p.id] || 0;
       let html = '<section class="card stack">';
-      html += '  <div class="row-between"><span class="badge accent">' + esc(ms.sheetName) + ' · 第 ' + (ms.idx + 1) + "/" + ms.items.length + ' 题</span><span id="mClock" class="countdown-ring">' + fmtTime(sec) + "</span></div>";
+      html += '  <div class="row-between"><span class="badge accent">' + esc(ms.sheetName) + " · 第 " + (ms.idx + 1) + "/" + ms.items.length + ' 题</span><span id="mClock" class="countdown-ring">' + fmtTime(sec) + "</span></div>";
       html += '  <div class="row"><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + '</span><button class="btn sm" id="mPause">' + (ms.paused ? "继续计时" : "暂停") + "</button></div>";
       html += '  <h2 style="margin:2px 0;font-size:16px;">' + esc(p.title) + "</h2>";
-      html += '  <div>' + md(p.stem) + "</div>";
+      html += "  <div>" + md(p.stem) + "</div>";
       if (ms.mode === "review") {
         html += '<div class="signal-box small"><strong>题眼：</strong>' + mm(p.signal) + "</div>";
         html += '<details><summary>展开规范解答</summary><div class="sol-box" style="margin-top:6px;">' + md(p.solution) + "</div></details>";
       }
-      html += '  <details id="mPadDetails"><summary>✏️ 打开本题草稿纸</summary><div class="scratchpad-wrap" style="margin-top:6px;"><canvas id="mPad" class="scratchpad-canvas"></canvas><div class="row"><button class="btn sm" type="button" id="mPadUndo">撤销</button><button class="btn sm" type="button" id="mPadClear">清空</button></div></div></details>';
       html += '  <div class="row-between">';
       html += ms.idx > 0 ? '<button class="btn" id="mPrev">← 上一题</button>' : '<button class="btn" id="mAbort">退出考试</button>';
       html += ms.idx < ms.items.length - 1 ? '<button class="btn primary" id="mNext">下一题 →</button>' : '<button class="btn ok" id="mFinish">交卷并核对采分点 →</button>';
       html += "  </div>";
       if (ms.idx < ms.items.length - 1) html += '<button class="btn sm warn" id="mFinishEarly">提前交卷进入采分点核对</button>';
       html += "</section>";
+      // Spacious Scratchpad OPEN BY DEFAULT during Mock Exam!
+      html += '<section class="card">' + PAD.inlineHtml("q:" + p.id, { open: true, title: "本题考场大草稿纸（切题自动保留笔迹）" }) + "</section>";
+
       VIEW.innerHTML = html;
+      PAD.bind(VIEW, stemLookup);
 
       const iv = setInterval(function () {
         if (ms.paused) return;
@@ -1204,13 +1017,6 @@
       }, 1000);
       registerCleanup(function () { clearInterval(iv); });
 
-      let mPadInited = false;
-      document.getElementById("mPadDetails").addEventListener("toggle", function (e) {
-        if (e.target.open && !mPadInited) {
-          mPadInited = true;
-          initScratchpad(document.getElementById("mPad"), document.getElementById("mPadUndo"), document.getElementById("mPadClear"));
-        }
-      });
       document.getElementById("mPause").addEventListener("click", function () { ms.paused = !ms.paused; document.getElementById("mPause").textContent = ms.paused ? "继续计时" : "暂停"; });
       const mp = document.getElementById("mPrev"); if (mp) mp.addEventListener("click", function () { ms.idx--; renderMock(); });
       const mn = document.getElementById("mNext"); if (mn) mn.addEventListener("click", function () { ms.idx++; renderMock(); });
@@ -1253,7 +1059,6 @@
       return;
     }
 
-    // Result Phase
     const res = calcMockResult(ms);
     let html = '<section class="card stack">';
     html += '  <div class="score-banner"><div><div class="small muted">' + esc(ms.sheetName) + '</div><strong style="font-size:26px;">' + res.weightedPct.toFixed(1) + '%</strong></div><span class="badge ' + res.tier.cls + '">' + esc(res.tier.label) + "</span></div>";
@@ -1261,7 +1066,7 @@
     html += '  <div class="grid-2">';
     DATA.rubric.dimensions.forEach(function (d) {
       const pct = res.dimPcts[d.id];
-      html += '<div><div class="row-between small"><strong>' + esc(d.name) + ' (' + Math.round(d.weight * 100) + '%)</strong><span>' + (pct === null ? "未考察" : pct + "%") + '</span></div><div class="progress-track"><div class="progress-fill ' + d.id + '" style="width:' + (pct || 0) + '%"></div></div></div>';
+      html += '<div><div class="row-between small"><strong>' + esc(d.name) + " (" + Math.round(d.weight * 100) + '%)</strong><span>' + (pct === null ? "未考察" : pct + "%") + '</span></div><div class="progress-track"><div class="progress-fill ' + d.id + '" style="width:' + (pct || 0) + '%"></div></div></div>';
     });
     html += "  </div>";
     html += '  <div class="row">';
@@ -1316,7 +1121,7 @@
     const t = lv.target || {};
 
     let html = '<section class="card hero-card stack">';
-    html += '  <div class="row-between"><a class="btn sm" href="#/">← 首页</a><label class="toggle-label"><input type="checkbox" id="lvCb"' + (checked ? " checked" : "") + '> <strong>标记关 ' + lv.num + " 完成</strong></label></div>";
+    html += '  <div class="row-between"><a class="btn sm" href="#/">← 首页</a><label class="toggle-label"><input type="checkbox" id="lvCb"' + (checked ? " checked" : "") + "> <strong>标记关 " + lv.num + " 完成</strong></label></div>";
     html += '  <div class="row"><span class="badge accent">关 ' + lv.num + " / " + DATA.levels.length + '</span><span class="badge">' + lv.minutes + ' min</span><span class="small muted">' + esc(lv.stage) + "</span></div>";
     html += '  <h1 style="margin:2px 0;font-size:17px;">' + esc(lv.title) + "</h1>";
     html += '  <button class="btn primary block" id="lvGo">⚡ 去练（跳转对应模块）</button>';
@@ -1335,10 +1140,12 @@
       }
     }
     if (t.qids && t.qids.length) {
-      html += '<section class="card stack"><div class="card-title"><span>本关配套经典母题</span></div>';
+      html += '<section class="card stack"><div class="card-title"><span>本关配套经典母题（每题配手绘草稿板）</span></div>';
       t.qids.forEach(function (qid) {
         const p = getProblem(qid);
-        if (p) html += '<a class="q-list-item" href="#/q/' + p.id + '"><div class="q-title">' + p.id.toUpperCase() + " · " + esc(p.title) + '</div><div class="small muted">' + mm(p.signal) + "</div></a>";
+        if (p) {
+          html += '<div class="q-list-item"><a class="q-title" href="#/q/' + p.id + '" style="color:var(--text);">' + p.id.toUpperCase() + " · " + esc(p.title) + '</a><div class="small muted">' + mm(p.signal) + "</div>" + PAD.inlineHtml("q:" + p.id, { open: false }) + "</div>";
+        }
       });
       html += "</section>";
     }
@@ -1350,6 +1157,7 @@
 
     VIEW.innerHTML = html;
     bindFormulaCardActions(VIEW);
+    PAD.bind(VIEW, stemLookup);
     document.getElementById("lvCb").addEventListener("change", function (e) { STORE.toggleLevel(lv.id, e.target.checked); showToast(e.target.checked ? "已标记完成" : "已取消标记"); });
     document.getElementById("lvGo").addEventListener("click", function () { launchLevel(lv); });
   }
@@ -1357,14 +1165,13 @@
   function renderSprint(mins) {
     setActiveNav("home");
     const m = Number(mins) || 10;
-    const due = DATA.flashcards.filter(function (c) { return STORE.isDue("fc:" + c.id); }).slice(0, m === 5 ? 5 : 8);
     const qs = STORE.getState().questions;
     const pickQ = DATA.problems.filter(function (p) { return qs[p.id] && qs[p.id].wrong; }).slice(0, 1);
     const recQ = pickQ.length ? pickQ[0] : shuffle(DATA.problems.filter(function (p) { return p.highFreq; }))[0];
-    let html = '<section class="card hero-card stack"><div class="row-between"><a class="btn sm" href="#/">← 首页</a><span class="badge gold">' + m + ' 分钟碎片冲刺套餐</span></div>';
-    html += '<p class="small muted">适合课间、食堂排队、睡前快速维持手感：</p>';
-    html += '<div class="formula-card"><strong>1. 先刷 ' + due.length + ' 张到期闪卡（约 3 分钟）</strong><div class="row" style="margin-top:6px;"><a class="btn sm primary" href="#/cards">去刷到期卡</a><a class="btn sm gold" href="#/blitz">直接 8 秒盲测</a></div></div>';
-    if (recQ) html += '<div class="formula-card"><strong>2. 精练 1 道高频/错题母题（约 ' + Math.max(4, m - 3) + ' 分钟）</strong><div class="small muted">' + recQ.id.toUpperCase() + " · " + esc(recQ.title) + '</div><a class="btn sm primary" style="margin-top:6px;width:fit-content;" href="#/q/' + recQ.id + '">立即做题 →</a></div>';
+    let html = '<section class="card hero-card stack"><div class="row-between"><a class="btn sm" href="#/">← 首页</a><span class="badge gold">' + m + " 分钟碎片冲刺套餐</span></div>";
+    html += '<p class="small muted">主动思考比机械翻闪卡高效 3 倍，适合碎片时间快速维持手感：</p>';
+    html += '<div class="formula-card"><strong>1. 先刷 3 道第一步破题选型 / 排雷诊所（约 3 分钟）</strong><div class="row" style="margin-top:6px;"><a class="btn sm primary" href="#/workshop">⚡ 打开推演工坊</a><a class="btn sm gold" href="#/blitz">客观四选一快斩</a></div></div>';
+    if (recQ) html += '<div class="formula-card"><strong>2. 手算 1 道高频/错题母题（约 ' + Math.max(4, m - 3) + ' 分钟）</strong><div class="small muted">' + recQ.id.toUpperCase() + " · " + esc(recQ.title) + '</div><a class="btn sm primary" style="margin-top:6px;width:fit-content;" href="#/q/' + recQ.id + '">打开超大草稿板做题 →</a></div>';
     html += "</section>";
     VIEW.innerHTML = html;
   }
@@ -1395,7 +1202,7 @@
     html += '<section class="card stack"><div class="card-title"><span>JSON 完整备份与说明书</span></div>';
     html += '<div class="row"><button class="btn" id="setExpFile">导出 JSON</button><label class="btn" style="cursor:pointer;">导入 JSON<input type="file" id="setImpFile" accept=".json" style="display:none;"/></label><button class="btn bad" id="setReset">重置全部高数进度</button></div>';
     html += '<details><summary>📖 展开内置《使用说明书》</summary><div class="md-content" style="margin-top:8px;">' + md(DATA.manualMd) + "</div></details>";
-    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v1.0</div>";
+    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.0</div>";
     html += "</section>";
 
     VIEW.innerHTML = html;
@@ -1423,7 +1230,7 @@
       r.readAsText(f, "utf-8");
     });
     document.getElementById("setReset").addEventListener("click", function () {
-      if (confirm("确定清空所有高数(上)学习进度吗？不影响 DIL 与 IAP 口试进度。")) {
+      if (confirm("确定清空所有高数(上)学习进度吗？不影响其他课程进度。")) {
         STORE.resetAll(); applyTheme("auto"); showToast("已重置"); location.hash = "#/";
       }
     });
@@ -1451,8 +1258,8 @@
       if (head === "chapter" && parts[1]) return renderChapter(parts[1]);
       if (head === "formulas") return renderFormulas();
       if (head === "methods") return renderMethods();
+      if (head === "workshop" || head === "cards") return renderWorkshop();
       if (head === "lab") return renderLab();
-      if (head === "cards") return renderCards();
       if (head === "blitz") return renderBlitz();
       if (head === "bank") return renderBank();
       if (head === "q" && parts[1]) return renderQuestion(parts[1]);

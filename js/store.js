@@ -15,7 +15,8 @@
     levelsDone: {}, // { l1: true }
     formulaStars: {}, // { f001: true }
     formulaMastered: {}, // { f001: true }
-    srs: {}, // { "fc:fc01": { box: 1..5, due: ms, reviews: n, last: ms } }
+    workshopDone: {}, // { fm01: true, cf01: true }
+    srs: {}, // legacy backward compatibility
     questions: {}, // { q01: { attempts, lastScore, bestScore, lastRating, wrong, lastAt } }
     mockHistory: [], // [{ id, sheetId, sheetName, mode, ts, scores, weightedPct, notes, missed }]
     streak: { count: 0, lastDate: "" },
@@ -72,6 +73,7 @@
     out.levelsDone = (obj.levelsDone && typeof obj.levelsDone === "object") ? clone(obj.levelsDone) : {};
     out.formulaStars = (obj.formulaStars && typeof obj.formulaStars === "object") ? clone(obj.formulaStars) : {};
     out.formulaMastered = (obj.formulaMastered && typeof obj.formulaMastered === "object") ? clone(obj.formulaMastered) : {};
+    out.workshopDone = (obj.workshopDone && typeof obj.workshopDone === "object") ? clone(obj.workshopDone) : {};
     out.srs = (obj.srs && typeof obj.srs === "object") ? clone(obj.srs) : {};
     out.questions = (obj.questions && typeof obj.questions === "object") ? clone(obj.questions) : {};
     out.mockHistory = Array.isArray(obj.mockHistory) ? clone(obj.mockHistory) : [];
@@ -240,6 +242,14 @@
     return Boolean(state.formulaMastered[fid]);
   }
 
+  function markWorkshopDone(id) {
+    if (!id) return false;
+    state.workshopDone[id] = true;
+    touchStreak();
+    persist();
+    return true;
+  }
+
   // Questions
   function recordQuestion(qid, stepPct, rating, touchedSteps) {
     const prev = state.questions[qid] || {
@@ -351,6 +361,9 @@
     Object.keys(clean.formulaMastered).forEach(function (k) {
       if (clean.formulaMastered[k]) state.formulaMastered[k] = true;
     });
+    Object.keys(clean.workshopDone).forEach(function (k) {
+      if (clean.workshopDone[k]) state.workshopDone[k] = true;
+    });
     Object.keys(clean.srs).forEach(function (k) {
       const a = state.srs[k];
       const b = clean.srs[k];
@@ -434,6 +447,7 @@
       l: Object.keys(state.levelsDone).filter(function (k) { return state.levelsDone[k]; }),
       fs: Object.keys(state.formulaStars).filter(function (k) { return state.formulaStars[k]; }),
       fm: Object.keys(state.formulaMastered).filter(function (k) { return state.formulaMastered[k]; }),
+      wd: Object.keys(state.workshopDone).filter(function (k) { return state.workshopDone[k]; }),
       s: srsCompact,
       q: qCompact,
       m: state.mockHistory.slice(0, 10),
@@ -454,6 +468,8 @@
       (c.fs || []).forEach(function (id) { formulaStars[id] = true; });
       const formulaMastered = {};
       (c.fm || []).forEach(function (id) { formulaMastered[id] = true; });
+      const workshopDone = {};
+      (c.wd || []).forEach(function (id) { workshopDone[id] = true; });
       const srs = {};
       Object.keys(c.s || {}).forEach(function (k) {
         const a = c.s[k];
@@ -486,6 +502,7 @@
         levelsDone: levelsDone,
         formulaStars: formulaStars,
         formulaMastered: formulaMastered,
+        workshopDone: workshopDone,
         srs: srs,
         questions: questions,
         mockHistory: Array.isArray(c.m) ? c.m : [],
@@ -517,6 +534,7 @@
     isMastered: isMastered,
     toggleFormulaStar: toggleFormulaStar,
     toggleFormulaMastered: toggleFormulaMastered,
+    markWorkshopDone: markWorkshopDone,
     recordQuestion: recordQuestion,
     toggleWrong: toggleWrong,
     markWrongBatch: markWrongBatch,

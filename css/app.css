@@ -756,25 +756,161 @@ textarea { width: 100%; min-height: 76px; resize: vertical; }
 .cp-item input { margin-top: 3px; accent-color: var(--ok); flex-shrink: 0; }
 .cp-item.hit { background: var(--ok-soft); border-color: var(--ok); }
 
-/* Touch / Mouse Scratchpad Canvas */
+/* Touch / Mouse Spacious Scratchpad Canvas & Fullscreen Overlay */
 .scratchpad-wrap {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
+.pad-slot { min-width: 0; }
+.pad-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 7px;
+  padding: 6px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.pad-tg { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.pad-cbtn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.pad-cbtn.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.color-dot { width: 14px; height: 14px; border-radius: 50%; display: block; }
+.pad-tbtn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
 .scratchpad-canvas {
   width: 100%;
-  height: 220px;
-  background: #fdfcff;
+  height: 440px;
+  background-color: #fdfcff;
   border: 1.5px dashed var(--accent);
   border-radius: var(--radius-sm);
   touch-action: none;
   cursor: crosshair;
   display: block;
 }
-:root[data-theme="dark"] .scratchpad-canvas { background: #1e1930; }
+.scratchpad-canvas.grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(109, 40, 217, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(109, 40, 217, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+:root[data-theme="dark"] .scratchpad-canvas { background-color: #191529; }
+:root[data-theme="dark"] .scratchpad-canvas.grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(167, 139, 250, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(167, 139, 250, 0.12) 1px, transparent 1px);
+}
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .scratchpad-canvas { background: #1e1930; }
+  :root:not([data-theme="light"]) .scratchpad-canvas { background-color: #191529; }
+  :root:not([data-theme="light"]) .scratchpad-canvas.grid-bg {
+    background-image:
+      linear-gradient(to right, rgba(167, 139, 250, 0.12) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(167, 139, 250, 0.12) 1px, transparent 1px);
+  }
+}
+
+.pad-fullscreen-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 6px;
+}
+.pad-fs-stem {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  max-height: 24vh;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.pad-fs-stem-body { font-size: 13.5px; line-height: 1.5; }
+.pad-fs-tb { flex-shrink: 0; }
+.pad-fs-tb .pad-toolbar { margin-bottom: 0; }
+.pad-fs-canvas-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.pad-fs-canvas {
+  height: 100% !important;
+  flex: 1;
+}
+
+/* Workshop (推演工坊) & Objective Blitz 4-choice options */
+.ws-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.ws-opt:hover { border-color: var(--accent); background: var(--surface-2); }
+.ws-opt.correct { border-color: var(--ok); background: var(--ok-soft); }
+.ws-opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.ws-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.ws-opt.correct .ws-letter { background: var(--ok); color: #fff; }
+.ws-opt.wrong .ws-letter { background: var(--bad); color: #fff; }
+.ws-opt-txt { flex: 1; min-width: 0; overflow-x: auto; font-size: 13.5px; line-height: 1.48; }
+
+.clinic-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13.3px;
+  line-height: 1.5;
+}
+.clinic-line:hover { border-color: var(--accent); background: var(--surface-2); }
+.clinic-line.bug { border-color: var(--ok); background: var(--ok-soft); }
+.clinic-line.picked-wrong { border-color: var(--bad); background: var(--bad-soft); }
+
+@media (max-width: 600px) {
+  .scratchpad-canvas { height: 350px; }
 }
 
 .step-hint-card {
