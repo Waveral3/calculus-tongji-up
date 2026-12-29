@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>高数(上)·深度思维研习站 · 同济版第 1–7 章</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="高数上研习" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#6d28d9" />
+  <link rel="manifest" href="/calculus-tongji-up/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="180x180" href="/calculus-tongji-up/icons/calc-icon-180-v1.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/calculus-tongji-up/icons/calc-icon-180-v1.png" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#/">
+        <span class="brand-badge">∫dx</span>
+        <span class="brand-text">
+          <strong>高数(上)深度研习站</strong>
+          <small>同济版 · 第1–7章全集</small>
+        </span>
+      </a>
+      <div class="topbar-actions">
+        <button id="themeToggle" class="icon-btn" type="button" title="切换深色/浅色主题" aria-label="切换主题">◐</button>
+        <a class="icon-btn" href="#/settings" title="设置与进度同步" aria-label="设置">⚙</a>
+      </div>
+    </header>
+
+    <nav class="main-nav" aria-label="主导航">
+      <a href="#/" data-route="home">首页</a>
+      <a href="#/formulas" data-route="formulas">公式全集</a>
+      <a href="#/methods" data-route="methods">破题树</a>
+      <a href="#/lab" data-route="lab">几何实验室</a>
+      <a href="#/cards" data-route="cards">闪卡</a>
+      <a href="#/blitz" data-route="blitz">盲测</a>
+      <a href="#/bank" data-route="bank">母题精练</a>
+      <a href="#/mock" data-route="mock">模拟考</a>
+      <a href="#/guide" data-route="guide">冲刺指南</a>
+    </nav>
+
+    <main id="view" class="view-container" role="main">
+      <div id="bootFallback" class="card stack">
+        <strong>⚠ 正在加载数学引擎… 若一直停留在此提示，说明当前打开方式屏蔽了脚本</strong>
+        <p class="small muted">微信 / QQ 内置预览、以及 iPhone 自带「文件」App 直接点开本地 <code>.html</code> 文件时，会自动禁用 JavaScript，导致无法加载交互内容。</p>
+        <ul class="small muted" style="margin:0;padding-left:18px;line-height:1.6;">
+          <li><strong>最推荐（手机/电脑通用）</strong>：用 Safari / Chrome 直接打开线上网址 <code>https://waveral3.github.io/calculus-tongji-up/</code> 并「添加到主屏幕」，断网秒开。</li>
+          <li><strong>同 Wi-Fi 实时同步</strong>：双击电脑 <code>启动手机同步.bat</code> 扫码访问（端口 8790）。</li>
+          <li><strong>电脑直开</strong>：双击 <code>web\index.html</code> 或 <code>打开电脑离线版.bat</code> 即可离线使用。</li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data/calc_data.js?v=1.1"></script>
+  <script src="js/math.js"></script>
+  <script src="js/md.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/lab.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

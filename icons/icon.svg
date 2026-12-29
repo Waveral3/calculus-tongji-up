@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="squircle"><rect x="0" y="0" width="1024" height="1024" rx="224" ry="224"/></clipPath>
+    <linearGradient id="bgGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2e1065"/>
+      <stop offset="40%" stop-color="#4c1d95"/>
+      <stop offset="76%" stop-color="#6d28d9"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <radialGradient id="goldGlow" cx="76%" cy="22%" r="54%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.42"/>
+      <stop offset="50%" stop-color="#f59e0b" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#4c1d95" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="intGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#1e1b4b" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#squircle)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bgGrad)"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#goldGlow)"/>
+    <!-- Subtle coordinate grid arcs & calculus curve -->
+    <g fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="4">
+      <line x1="150" y1="540" x2="874" y2="540"/>
+      <line x1="512" y1="120" x2="512" y2="760"/>
+      <circle cx="512" cy="430" r="290" stroke-width="3"/>
+    </g>
+    <!-- Smooth sine-like tangent wave -->
+    <path d="M 150 580 C 290 220, 440 220, 560 440 C 670 640, 760 610, 874 280"
+          fill="none" stroke="#c4b5fd" stroke-width="18" stroke-linecap="round" stroke-opacity="0.48"/>
+    <!-- Filled Riemann area glow under curve -->
+    <path d="M 320 540 L 320 355 C 390 265, 485 280, 560 440 L 560 540 Z"
+          fill="#fbbf24" fill-opacity="0.22"/>
+    <!-- Glowing golden integral sign -->
+    <text x="512" y="615"
+          text-anchor="middle"
+          font-family="'Cambria Math', 'STIX Two Math', 'Times New Roman', Georgia, serif"
+          font-size="520"
+          font-weight="700"
+          fill="url(#intGrad)"
+          filter="url(#glow)">∫</text>
+    <!-- Clean geometric subtitle -->
+    <text x="512" y="868"
+          text-anchor="middle"
+          font-family="'Segoe UI', 'Microsoft YaHei', Arial, sans-serif"
+          font-size="140"
+          font-weight="800"
+          letter-spacing="10"
+          fill="#ffffff"
+          filter="url(#glow)">高数上</text>
+  </g>
+</svg>
