@@ -92,6 +92,42 @@
   function mTex(tex, disp) { return MATH.render(tex, Boolean(disp)); }
   function md(s) { return MD.render(s); }
 
+  const SEARCH_ALIASES = {
+    taylor: "泰勒",
+    maclaurin: "麦克劳林",
+    rolle: "罗尔",
+    lagrange: "拉格朗日",
+    cauchy: "柯西",
+    lhospital: "洛必达",
+    leibniz: "莱布尼茨",
+    wallis: "华里士",
+    bernoulli: "伯努利",
+    ode: "微分方程",
+    euler: "欧拉",
+  };
+
+  function matchesQuery(hayRaw, qRaw) {
+    if (!qRaw || !qRaw.trim()) return true;
+    const hay = String(hayRaw || "").toLowerCase();
+    const tokens = qRaw.trim().toLowerCase().split(/\s+/);
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (!tok) continue;
+      if (hay.indexOf(tok) !== -1) continue;
+      const alias = SEARCH_ALIASES[tok];
+      if (alias && hay.indexOf(alias) !== -1) continue;
+      return false;
+    }
+    return true;
+  }
+
+  function isEditingInput() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA";
+  }
+
   function getChapter(id) { return DATA.chapters.find(function (c) { return c.id === id; }) || null; }
   function getProblem(id) { return DATA.problems.find(function (p) { return p.id === id; }) || null; }
 
@@ -264,18 +300,39 @@
     let html = "";
     html += '<section class="card hero-card stack">';
     html += '  <div class="row-between">';
-    html += '    <div><div class="badge gold">v2.0 · 同济《高等数学·上册》第 1–7 章（含微分方程）</div>';
-    html += '    <h1 style="margin:6px 0 4px;font-size:18px;line-height:1.3;">从“被动看卡”升级为“手绘演算 + 破题推演”</h1>';
-    html += '    <div class="small muted">' + DATA.problems.length + " 道经典母题 · 全题目超大/全屏手绘草稿板 · 推演工坊 (" + ws.total + " 关 + 推演器) · " + DATA.formulas.length + " 公式 · 5 套模拟卷</div></div>";
+    html += '    <div><div class="badge gold">v2.1 · 同济《高等数学·上册》第 1–7 章（含微分方程）</div>';
+    html += '    <h1 style="margin:6px 0 4px;font-size:18px;line-height:1.3;">从“被动看卡”升级为“手绘演算 + 跨章综合套卷”</h1>';
+    html += '    <div class="small muted">' + DATA.problems.length + " 道经典母题 · 10 套精华与模拟卷 (S1–S5 + A–E) · 全题目超大/全屏草稿板 · 推演工坊 (" + ws.total + " 关) · " + DATA.formulas.length + " 公式</div></div>";
     html += "  </div>";
     html += '  <div class="row">';
-    html += '    <a class="btn primary" href="#/bank">📚 ' + DATA.problems.length + ' 道母题精练</a>';
-    html += '    <a class="btn gold" href="#/workshop">⚡ 推演工坊</a>';
+    html += '    <a class="btn primary" href="#/mock">🔥 10 套精华与模拟卷</a>';
+    html += '    <a class="btn gold" href="#/bank">📚 ' + DATA.problems.length + ' 道母题精练</a>';
     html += '    <a class="btn" href="#/formulas">📐 公式全集</a>';
+    html += '    <a class="btn" href="#/workshop">⚡ 推演工坊</a>';
     html += '    <a class="btn" href="#/lab">🔬 几何实验室</a>';
-    html += '    <a class="btn" href="#/mock">📝 模拟考场</a>';
     html += "  </div>";
     html += "</section>";
+
+    const essenceSheets = DATA.mockSheets.filter(function (s) { return s.group === "essence"; });
+    if (essenceSheets.length) {
+      html += '<section class="card stack">';
+      html += '  <div class="card-title"><span>🔥 5 套精华与重点综合套卷（50 道不重样跨章母题精选）</span><a class="small" href="#/mock">全部 10 套套卷 →</a></div>';
+      html += '  <div class="grid-2">';
+      essenceSheets.forEach(function (sh) {
+        const cnt = sh.items.length + (sh.bonus ? 1 : 0);
+        html += '<div class="formula-card suite-card essence">';
+        html += '  <div class="row-between"><span class="badge gold">' + esc(sh.tag || "精华套卷") + '</span><span class="badge">' + cnt + " 题 · " + (sh.minutes || 100) + " min</span></div>";
+        html += '  <div style="font-weight:700;font-size:13.5px;line-height:1.35;">' + esc(sh.name) + "</div>";
+        html += '  <div class="small muted">' + mm(sh.highlights || sh.desc) + "</div>";
+        html += '  <div class="row" style="margin-top:2px;">';
+        html += '    <button type="button" class="btn sm gold" data-home-paper="' + sh.id + '">📄 整卷精刷</button>';
+        html += '    <button type="button" class="btn sm primary" data-home-run="' + sh.id + '">⏱ 计时模考</button>';
+        html += "  </div>";
+        html += "</div>";
+      });
+      html += "  </div>";
+      html += "</section>";
+    }
 
     html += '<section class="card stack">';
     html += '  <div class="card-title"><span>七章知识导学与薄弱定位</span><a class="small" href="#/guide">知识因果全景 →</a></div>';
@@ -329,6 +386,18 @@
     html += "</section>";
 
     VIEW.innerHTML = html;
+    VIEW.querySelectorAll("[data-home-paper]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        startMockSession(btn.getAttribute("data-home-paper"), "self", "paper", true);
+        location.hash = "#/mock";
+      });
+    });
+    VIEW.querySelectorAll("[data-home-run]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        startMockSession(btn.getAttribute("data-home-run"), "self", "run", true);
+        location.hash = "#/mock";
+      });
+    });
     VIEW.querySelectorAll("[data-lvcb]").forEach(function (cb) {
       cb.addEventListener("change", function () {
         const lid = cb.getAttribute("data-lvcb");
@@ -402,49 +471,34 @@
   }
 
   // ==========================================================
-  // VIEW 3: FORMULA COMPENDIUM (#/formulas)
+  // VIEW 3: FORMULA COMPENDIUM (#/formulas) — Persistent IME-Safe Search
   // ==========================================================
   let fState = { chapter: "all", group: "all", starOnly: false, hfOnly: false, q: "" };
+  const FORMULA_CHIPS = ["等价", "泰勒", "麦克劳林", "莱布尼茨", "分部", "变上限", "华里士", "旋转体", "特解"];
 
   function renderFormulas() {
     setActiveNav("formulas");
-    const st = STORE.getState();
-    const mask = Boolean(st.uiPrefs.maskFormulas);
-
-    const groupsForCh = Array.from(new Set(
-      DATA.formulas
-        .filter(function (f) { return fState.chapter === "all" || f.chapter === fState.chapter; })
-        .map(function (f) { return f.group; })
-    ));
-    if (fState.group !== "all" && groupsForCh.indexOf(fState.group) === -1) fState.group = "all";
-
-    const list = DATA.formulas.filter(function (f) {
-      if (fState.chapter !== "all" && f.chapter !== fState.chapter) return false;
-      if (fState.group !== "all" && f.group !== fState.group) return false;
-      if (fState.starOnly && !st.formulaStars[f.id]) return false;
-      if (fState.hfOnly && !f.highFreq) return false;
-      if (fState.q) {
-        const kw = fState.q.toLowerCase();
-        const hay = (f.name + " " + f.group + " " + f.latex + " " + f.application + " " + f.pitfall + " " + f.conditions).toLowerCase();
-        if (hay.indexOf(kw) === -1) return false;
-      }
-      return true;
-    });
+    const mask = Boolean(STORE.getState().uiPrefs.maskFormulas);
 
     let html = '<section class="card stack">';
-    html += '  <div class="card-title"><span>同济上册 · 公式全集与应用图谱</span><span class="badge accent">' + list.length + " / " + DATA.formulas.length + " 条</span></div>";
+    html += '  <div class="card-title"><span>同济上册 · 公式全集与应用图谱</span><span class="badge accent" id="fCountBadge"></span></div>';
     html += '  <div class="filter-bar">';
     html += '    <select id="fCh"><option value="all">全部章节 (Ch 1–7)</option>';
     DATA.chapters.forEach(function (c) {
       html += '<option value="' + c.id + '"' + (fState.chapter === c.id ? " selected" : "") + ">Ch " + c.num + " · " + esc(c.short) + "</option>";
     });
     html += "    </select>";
-    html += '    <select id="fGrp"><option value="all">全部分组</option>';
-    groupsForCh.forEach(function (g) {
-      html += '<option value="' + esc(g) + '"' + (fState.group === g ? " selected" : "") + ">" + esc(g) + "</option>";
+    html += '    <select id="fGrp"></select>';
+    html += "  </div>";
+    html += '  <div class="search-box">';
+    html += '    <span class="search-ico" aria-hidden="true">🔍</span>';
+    html += '    <input type="text" id="fSearch" class="search-input" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="输入中文/拼音词/LaTeX 搜索（如：泰勒 / 等价 / arctan / wallis / 特解）…" value="' + esc(fState.q) + '" />';
+    html += '    <button type="button" id="fSearchClear" class="search-clear"' + (fState.q ? "" : " hidden") + ">✕ 清空</button>";
+    html += "  </div>";
+    html += '  <div class="chip-row">';
+    FORMULA_CHIPS.forEach(function (kw) {
+      html += '<button type="button" class="q-chip' + (fState.q.trim() === kw ? " active" : "") + '" data-fchip="' + esc(kw) + '">' + esc(kw) + "</button>";
     });
-    html += "    </select>";
-    html += '    <input type="search" id="fSearch" placeholder="搜公式名 / LaTeX / 场景…" value="' + esc(fState.q) + '" />';
     html += "  </div>";
     html += '  <div class="row">';
     html += '    <label class="toggle-label"><input type="checkbox" id="fMask"' + (mask ? " checked" : "") + "> <strong>🙈 遮住公式默写自测</strong></label>";
@@ -452,27 +506,104 @@
     html += '    <label class="toggle-label"><input type="checkbox" id="fHf"' + (fState.hfOnly ? " checked" : "") + "> 🔥 仅看高频必考</label>";
     html += "  </div>";
     html += "</section>";
-
-    if (!list.length) {
-      html += '<div class="card empty-state">没有匹配的公式，请调整筛选条件。</div>';
-    } else {
-      list.forEach(function (f) { html += renderFormulaCardHtml(f, mask); });
-    }
+    html += '<div id="fResults" class="stack"></div>';
 
     VIEW.innerHTML = html;
-    bindFormulaCardActions(VIEW);
-    document.getElementById("fCh").addEventListener("change", function (e) { fState.chapter = e.target.value; fState.group = "all"; renderFormulas(); });
-    document.getElementById("fGrp").addEventListener("change", function (e) { fState.group = e.target.value; renderFormulas(); });
-    document.getElementById("fStar").addEventListener("change", function (e) { fState.starOnly = e.target.checked; renderFormulas(); });
-    document.getElementById("fHf").addEventListener("change", function (e) { fState.hfOnly = e.target.checked; renderFormulas(); });
-    document.getElementById("fMask").addEventListener("change", function (e) { STORE.setPref("maskFormulas", e.target.checked); renderFormulas(); });
+
+    const grpSel = document.getElementById("fGrp");
     const sInp = document.getElementById("fSearch");
+    const sClear = document.getElementById("fSearchClear");
+    const badgeEl = document.getElementById("fCountBadge");
+    const resEl = document.getElementById("fResults");
+
+    function syncFormulaGroups() {
+      const groupsForCh = Array.from(new Set(
+        DATA.formulas
+          .filter(function (f) { return fState.chapter === "all" || f.chapter === fState.chapter; })
+          .map(function (f) { return f.group; })
+      ));
+      if (fState.group !== "all" && groupsForCh.indexOf(fState.group) === -1) fState.group = "all";
+      let oh = '<option value="all">全部分组</option>';
+      groupsForCh.forEach(function (g) {
+        oh += '<option value="' + esc(g) + '"' + (fState.group === g ? " selected" : "") + ">" + esc(g) + "</option>";
+      });
+      grpSel.innerHTML = oh;
+    }
+
+    function updateFormulaResults() {
+      const st = STORE.getState();
+      const maskNow = Boolean(st.uiPrefs.maskFormulas);
+      const list = DATA.formulas.filter(function (f) {
+        if (fState.chapter !== "all" && f.chapter !== fState.chapter) return false;
+        if (fState.group !== "all" && f.group !== fState.group) return false;
+        if (fState.starOnly && !st.formulaStars[f.id]) return false;
+        if (fState.hfOnly && !f.highFreq) return false;
+        const hay = f.id + " " + f.name + " " + f.group + " " + f.latex + " " + f.application + " " + f.pitfall + " " + f.conditions;
+        return matchesQuery(hay, fState.q);
+      });
+      badgeEl.textContent = list.length + " / " + DATA.formulas.length + " 条";
+      sClear.hidden = !fState.q;
+      VIEW.querySelectorAll("[data-fchip]").forEach(function (chip) {
+        chip.classList.toggle("active", fState.q.trim() === chip.getAttribute("data-fchip"));
+      });
+      if (!list.length) {
+        resEl.innerHTML = '<div class="card empty-state">没有匹配的公式，请换个关键词或点「清空」。</div>';
+      } else {
+        let out = "";
+        list.forEach(function (f) { out += renderFormulaCardHtml(f, maskNow); });
+        resEl.innerHTML = out;
+        bindFormulaCardActions(resEl);
+      }
+    }
+
+    syncFormulaGroups();
+    updateFormulaResults();
+
+    document.getElementById("fCh").addEventListener("change", function (e) {
+      fState.chapter = e.target.value;
+      fState.group = "all";
+      syncFormulaGroups();
+      updateFormulaResults();
+    });
+    grpSel.addEventListener("change", function (e) { fState.group = e.target.value; updateFormulaResults(); });
+    document.getElementById("fStar").addEventListener("change", function (e) { fState.starOnly = e.target.checked; updateFormulaResults(); });
+    document.getElementById("fHf").addEventListener("change", function (e) { fState.hfOnly = e.target.checked; updateFormulaResults(); });
+    document.getElementById("fMask").addEventListener("change", function (e) { STORE.setPref("maskFormulas", e.target.checked); updateFormulaResults(); });
+
+    let fComposing = false;
+    sInp.addEventListener("compositionstart", function () { fComposing = true; });
+    sInp.addEventListener("compositionend", function () {
+      fComposing = false;
+      fState.q = sInp.value;
+      updateFormulaResults();
+    });
     sInp.addEventListener("input", function (e) {
-      fState.q = e.target.value;
-      const pos = e.target.selectionStart;
-      renderFormulas();
-      const nf = document.getElementById("fSearch");
-      if (nf) { nf.focus(); try { nf.setSelectionRange(pos, pos); } catch (err) {} }
+      fState.q = sInp.value;
+      if (!fComposing && !e.isComposing) updateFormulaResults();
+    });
+    sInp.addEventListener("keydown", function (e) {
+      e.stopPropagation();
+      if (e.key === "Escape" && sInp.value) {
+        e.preventDefault();
+        sInp.value = "";
+        fState.q = "";
+        updateFormulaResults();
+      }
+    });
+    sClear.addEventListener("click", function () {
+      sInp.value = "";
+      fState.q = "";
+      updateFormulaResults();
+      sInp.focus();
+    });
+    VIEW.querySelectorAll("[data-fchip]").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        const kw = chip.getAttribute("data-fchip");
+        const next = fState.q.trim() === kw ? "" : kw;
+        fState.q = next;
+        sInp.value = next;
+        updateFormulaResults();
+      });
     });
   }
 
@@ -674,28 +805,16 @@
   }
 
   // ==========================================================
-  // VIEW 8: PROBLEM BANK (#/bank — 108 problems!) & DEEP SOLVER (#/q/:id)
+  // VIEW 8: PROBLEM BANK (#/bank — 108 problems!) — Persistent IME-Safe Search
   // ==========================================================
   let bkState = { chapter: "all", dim: "all", filter: "all", q: "", expand: false };
+  const BANK_CHIPS = ["泰勒", "中值", "分部", "变限", "旋转", "常系数", "积分方程"];
 
   function renderBank() {
     setActiveNav("bank");
-    const qs = STORE.getState().questions;
-    const list = DATA.problems.filter(function (p) {
-      if (bkState.chapter !== "all" && p.chapter !== bkState.chapter) return false;
-      if (bkState.dim !== "all" && p.dim !== bkState.dim) return false;
-      if (bkState.filter === "hf" && !p.highFreq) return false;
-      if (bkState.filter === "wrong" && !(qs[p.id] && qs[p.id].wrong)) return false;
-      if (bkState.filter === "todo" && (qs[p.id] && qs[p.id].attempts > 0)) return false;
-      if (bkState.q) {
-        const kw = bkState.q.toLowerCase();
-        if ((p.id + " " + p.title + " " + p.category + " " + p.stem + " " + p.signal).toLowerCase().indexOf(kw) === -1) return false;
-      }
-      return true;
-    });
 
     let html = '<section class="card stack">';
-    html += '  <div class="card-title"><span>经典母题深度精练库（每题均配大草稿板 &amp; 全屏演算）</span><span class="badge accent">' + list.length + " / " + DATA.problems.length + " 题</span></div>";
+    html += '  <div class="card-title"><span>经典母题深度精练库（每题均配大草稿板 &amp; 全屏演算）</span><span class="badge accent" id="bkCountBadge"></span></div>';
     html += '  <div class="filter-bar">';
     html += '    <select id="bkCh"><option value="all">全部章节 (Ch 1–7)</option>';
     DATA.chapters.forEach(function (c) { html += '<option value="' + c.id + '"' + (bkState.chapter === c.id ? " selected" : "") + ">Ch " + c.num + " · " + esc(c.short) + "</option>"; });
@@ -704,44 +823,109 @@
     ["concept", "compute", "model", "proof"].forEach(function (d) { html += '<option value="' + d + '"' + (bkState.dim === d ? " selected" : "") + ">" + DIM_LABEL[d] + "</option>"; });
     html += "    </select>";
     html += '    <select id="bkFlt"><option value="all"' + (bkState.filter === "all" ? " selected" : "") + '>全部题</option><option value="todo"' + (bkState.filter === "todo" ? " selected" : "") + '>○ 仅看未练</option><option value="hf"' + (bkState.filter === "hf" ? " selected" : "") + '>🔥 高频必考</option><option value="wrong"' + (bkState.filter === "wrong" ? " selected" : "") + ">❗ 错题本</option></select>";
-    html += '    <input type="search" id="bkQ" placeholder="搜题号 / 题型 / 关键字…" value="' + esc(bkState.q) + '" />';
+    html += "  </div>";
+    html += '  <div class="search-box">';
+    html += '    <span class="search-ico" aria-hidden="true">🔍</span>';
+    html += '    <input type="text" id="bkQ" class="search-input" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="输入题号 / 题型 / 中文关键词（如：罗尔 / 变限 / q108 / ode）…" value="' + esc(bkState.q) + '" />';
+    html += '    <button type="button" id="bkQClear" class="search-clear"' + (bkState.q ? "" : " hidden") + ">✕ 清空</button>";
+    html += "  </div>";
+    html += '  <div class="chip-row">';
+    BANK_CHIPS.forEach(function (kw) {
+      html += '<button type="button" class="q-chip' + (bkState.q.trim() === kw ? " active" : "") + '" data-bkchip="' + esc(kw) + '">' + esc(kw) + "</button>";
+    });
     html += "  </div>";
     html += '  <label class="toggle-label"><input type="checkbox" id="bkExpand"' + (bkState.expand ? " checked" : "") + "> 📖 直接展开全部规范题解（考前速览）</label>";
     html += "</section>";
-
-    if (!list.length) {
-      html += '<div class="card empty-state">当前筛选暂无题目。</div>';
-    } else {
-      html += '<div class="stack">';
-      list.forEach(function (p) {
-        const rec = qs[p.id];
-        html += '<div class="q-list-item">';
-        html += '  <div class="row-between"><span class="row"><span class="badge accent">' + p.id.toUpperCase() + '</span><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + "</span>" + (p.highFreq ? '<span class="badge gold">高频</span>' : "") + "</span>";
-        html += rec ? '<span class="badge ' + (rec.wrong ? "bad" : "ok") + '">' + (rec.wrong ? "错题 · " : "已练 · ") + rec.bestScore + "%</span>" : '<span class="small muted">未练</span>';
-        html += "  </div>";
-        html += '  <a class="q-title" href="#/q/' + p.id + '" style="color:var(--text);">' + esc(p.title) + "</a>";
-        html += '  <div class="small muted">' + mm(p.stem.slice(0, 120)) + (p.stem.length > 120 ? "…" : "") + "</div>";
-        html += '  <div class="row"><a class="btn sm primary" href="#/q/' + p.id + '">进入深度精练 →</a></div>';
-        html += PAD.inlineHtml("q:" + p.id, { open: false });
-        if (bkState.expand) html += '<div class="sol-box small" style="margin-top:6px;">' + md(p.solution) + "</div>";
-        html += "</div>";
-      });
-      html += "</div>";
-    }
+    html += '<div id="bkResults" class="stack"></div>';
 
     VIEW.innerHTML = html;
-    PAD.bind(VIEW, stemLookup);
-    document.getElementById("bkCh").addEventListener("change", function (e) { bkState.chapter = e.target.value; renderBank(); });
-    document.getElementById("bkDim").addEventListener("change", function (e) { bkState.dim = e.target.value; renderBank(); });
-    document.getElementById("bkFlt").addEventListener("change", function (e) { bkState.filter = e.target.value; renderBank(); });
-    document.getElementById("bkExpand").addEventListener("change", function (e) { bkState.expand = e.target.checked; renderBank(); });
+
     const qi = document.getElementById("bkQ");
+    const qClear = document.getElementById("bkQClear");
+    const badgeEl = document.getElementById("bkCountBadge");
+    const resEl = document.getElementById("bkResults");
+
+    function updateBankResults() {
+      const qs = STORE.getState().questions;
+      const list = DATA.problems.filter(function (p) {
+        if (bkState.chapter !== "all" && p.chapter !== bkState.chapter) return false;
+        if (bkState.dim !== "all" && p.dim !== bkState.dim) return false;
+        if (bkState.filter === "hf" && !p.highFreq) return false;
+        if (bkState.filter === "wrong" && !(qs[p.id] && qs[p.id].wrong)) return false;
+        if (bkState.filter === "todo" && (qs[p.id] && qs[p.id].attempts > 0)) return false;
+        const hay = p.id + " " + p.title + " " + p.category + " " + p.stem + " " + p.signal;
+        return matchesQuery(hay, bkState.q);
+      });
+
+      badgeEl.textContent = list.length + " / " + DATA.problems.length + " 题";
+      qClear.hidden = !bkState.q;
+      VIEW.querySelectorAll("[data-bkchip]").forEach(function (chip) {
+        chip.classList.toggle("active", bkState.q.trim() === chip.getAttribute("data-bkchip"));
+      });
+
+      if (!list.length) {
+        resEl.innerHTML = '<div class="card empty-state">当前筛选暂无题目，请换个关键词或点「清空」。</div>';
+      } else {
+        let out = "";
+        list.forEach(function (p) {
+          const rec = qs[p.id];
+          out += '<div class="q-list-item">';
+          out += '  <div class="row-between"><span class="row"><span class="badge accent">' + p.id.toUpperCase() + '</span><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + "</span>" + (p.highFreq ? '<span class="badge gold">高频</span>' : "") + "</span>";
+          out += rec ? '<span class="badge ' + (rec.wrong ? "bad" : "ok") + '">' + (rec.wrong ? "错题 · " : "已练 · ") + rec.bestScore + "%</span>" : '<span class="small muted">未练</span>';
+          out += "  </div>";
+          out += '  <a class="q-title" href="#/q/' + p.id + '" style="color:var(--text);">' + esc(p.title) + "</a>";
+          out += '  <div class="small muted">' + mm(p.stem.slice(0, 120)) + (p.stem.length > 120 ? "…" : "") + "</div>";
+          out += '  <div class="row"><a class="btn sm primary" href="#/q/' + p.id + '">进入深度精练 →</a></div>';
+          out += PAD.inlineHtml("q:" + p.id, { open: false });
+          if (bkState.expand) out += '<div class="sol-box small" style="margin-top:6px;">' + md(p.solution) + "</div>";
+          out += "</div>";
+        });
+        resEl.innerHTML = out;
+        PAD.bind(resEl, stemLookup);
+      }
+    }
+
+    updateBankResults();
+
+    document.getElementById("bkCh").addEventListener("change", function (e) { bkState.chapter = e.target.value; updateBankResults(); });
+    document.getElementById("bkDim").addEventListener("change", function (e) { bkState.dim = e.target.value; updateBankResults(); });
+    document.getElementById("bkFlt").addEventListener("change", function (e) { bkState.filter = e.target.value; updateBankResults(); });
+    document.getElementById("bkExpand").addEventListener("change", function (e) { bkState.expand = e.target.checked; updateBankResults(); });
+
+    let bkComposing = false;
+    qi.addEventListener("compositionstart", function () { bkComposing = true; });
+    qi.addEventListener("compositionend", function () {
+      bkComposing = false;
+      bkState.q = qi.value;
+      updateBankResults();
+    });
     qi.addEventListener("input", function (e) {
-      bkState.q = e.target.value;
-      const pos = e.target.selectionStart;
-      renderBank();
-      const nq = document.getElementById("bkQ");
-      if (nq) { nq.focus(); try { nq.setSelectionRange(pos, pos); } catch (err) {} }
+      bkState.q = qi.value;
+      if (!bkComposing && !e.isComposing) updateBankResults();
+    });
+    qi.addEventListener("keydown", function (e) {
+      e.stopPropagation();
+      if (e.key === "Escape" && qi.value) {
+        e.preventDefault();
+        qi.value = "";
+        bkState.q = "";
+        updateBankResults();
+      }
+    });
+    qClear.addEventListener("click", function () {
+      qi.value = "";
+      bkState.q = "";
+      updateBankResults();
+      qi.focus();
+    });
+    VIEW.querySelectorAll("[data-bkchip]").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        const kw = chip.getAttribute("data-bkchip");
+        const next = bkState.q.trim() === kw ? "" : kw;
+        bkState.q = next;
+        qi.value = next;
+        updateBankResults();
+      });
     });
   }
 
@@ -870,14 +1054,43 @@
   }
 
   // ==========================================================
-  // VIEW 9: MOCK EXAM (#/mock — 5 full sheets A-E!)
+  // VIEW 9: MOCK EXAM (#/mock — 10 Suites: S1-S5 Essence + Sheet A-E)
   // ==========================================================
   let mockState = null;
 
-  function startMockSession(sheetId, mode) {
+  function buildStratifiedEssenceItems() {
+    function pickFrom(filterFn, count, usedSet) {
+      const pool = shuffle(DATA.problems.filter(function (p) { return !usedSet.has(p.id) && filterFn(p); }));
+      const chosen = [];
+      for (let i = 0; i < pool.length && chosen.length < count; i++) {
+        usedSet.add(pool[i].id);
+        chosen.push(pool[i]);
+      }
+      return chosen;
+    }
+    const used = new Set();
+    const picks = [].concat(
+      pickFrom(function (p) { return p.chapter === "ch1" && (p.highFreq || p.difficulty === "★★★"); }, 2, used),
+      pickFrom(function (p) { return (p.chapter === "ch2" || p.chapter === "ch3") && p.dim === "proof"; }, 1, used),
+      pickFrom(function (p) { return (p.chapter === "ch2" || p.chapter === "ch3") && (p.highFreq || p.difficulty === "★★★"); }, 1, used),
+      pickFrom(function (p) { return (p.chapter === "ch4" || p.chapter === "ch5") && (p.highFreq || p.difficulty === "★★★"); }, 2, used),
+      pickFrom(function (p) { return p.chapter === "ch6" && p.dim === "model"; }, 1, used),
+      pickFrom(function (p) { return p.chapter === "ch7" && (p.highFreq || p.difficulty === "★★★"); }, 2, used)
+    );
+    if (picks.length < 9) {
+      picks.push.apply(picks, pickFrom(function (p) { return Boolean(p.highFreq); }, 9 - picks.length, used));
+    }
+    return picks.map(function (p) { return { qid: p.id, dim: p.dim, text: p.title }; });
+  }
+
+  function startMockSession(sheetId, mode, viewPhase, skipRender) {
     let items = [];
     let sheetName = "";
-    if (sheetId === "RAND") {
+    let hasBonus = false;
+    if (sheetId === "SMART_ESSENCE") {
+      items = buildStratifiedEssenceItems();
+      sheetName = "智能精华综合卷 (9 题 · 七章黄金配比)";
+    } else if (sheetId === "RAND") {
       items = shuffle(DATA.problems).slice(0, 8).map(function (p) { return { qid: p.id, dim: p.dim, text: p.title }; });
       sheetName = "随机综合组卷 (8 题)";
     } else if (sheetId === "WRONG") {
@@ -890,23 +1103,54 @@
       const sh = DATA.mockSheets.find(function (s) { return s.id === sheetId; });
       if (!sh) return;
       items = sh.items.concat(sh.bonus ? [sh.bonus] : []);
+      hasBonus = Boolean(sh.bonus);
       sheetName = sh.name;
     }
     mockState = {
       recordId: "m_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
       sheetId: sheetId,
       sheetName: sheetName,
+      hasBonus: hasBonus,
       mode: mode || "self",
-      phase: "run",
+      phase: viewPhase === "paper" ? "paper" : "run",
       idx: 0,
       items: items,
       checkedMap: {},
       elapsed: {},
+      paperSec: 0,
       paused: false,
       saved: false,
       notes: "",
     };
-    renderMock();
+    if (!skipRender) renderMock();
+  }
+
+  function renderSuiteCardHtml(sh, isEssence) {
+    const allItems = sh.items.concat(sh.bonus ? [sh.bonus] : []);
+    let h = '<div class="formula-card' + (isEssence ? " suite-card essence" : "") + '">';
+    h += '  <div class="row-between">';
+    h += '    <div class="row"><span class="badge ' + (isEssence ? "gold" : "accent") + '">' + esc(sh.tag || (isEssence ? "精华套卷" : "专项卷")) + '</span><span class="badge">' + allItems.length + " 题 · " + (sh.minutes || 90) + " min</span></div>";
+    h += '    <div class="row">';
+    h += '      <button type="button" class="btn sm ' + (isEssence ? "gold" : "") + '" data-sheet-paper="' + sh.id + '">📄 整卷同屏精刷</button>';
+    h += '      <button type="button" class="btn sm primary" data-sheet="' + sh.id + '">⏱ 逐题计时模考</button>';
+    h += "    </div>";
+    h += "  </div>";
+    h += '  <div style="font-weight:700;font-size:14px;">' + esc(sh.name) + "</div>";
+    h += '  <div class="small muted">' + mm(sh.desc) + "</div>";
+    if (sh.highlights) h += '  <div class="signal-box small">' + mm(sh.highlights) + "</div>";
+    h += '  <details><summary class="small">📋 预览本卷全部 ' + allItems.length + " 道题目构成</summary><div class=\"suite-preview-list\">";
+    allItems.forEach(function (it, i) {
+      const p = getProblem(it.qid);
+      const ch = p ? getChapter(p.chapter) : null;
+      const isBonus = Boolean(sh.bonus && i === allItems.length - 1);
+      h += '<div class="suite-preview-row">';
+      h += '  <span class="row"><span class="badge">' + (isBonus ? "加试" : (i + 1)) + '</span><a href="#/q/' + it.qid + '" style="font-weight:600;color:var(--text);">' + it.qid.toUpperCase() + " · " + mm(it.text) + "</a></span>";
+      h += '  <span class="row">' + (ch ? '<span class="badge accent">Ch ' + ch.num + "</span>" : "") + (p ? '<span class="badge">' + esc(p.difficulty) + "</span>" : "") + "</span>";
+      h += "</div>";
+    });
+    h += "  </div></details>";
+    h += "</div>";
+    return h;
   }
 
   function calcMockResult(ms) {
@@ -945,18 +1189,34 @@
     setActiveNav("mock");
     if (!mockState) {
       const hist = STORE.getState().mockHistory || [];
+      const essenceSheets = DATA.mockSheets.filter(function (s) { return s.group === "essence"; });
+      const stdSheets = DATA.mockSheets.filter(function (s) { return s.group !== "essence"; });
+
       let html = '<section class="card hero-card stack">';
-      html += '  <div class="card-title"><span>期末全真模拟考场（' + DATA.mockSheets.length + ' 套 Sheet A–E）</span><span class="badge gold">每题直开超大草稿板</span></div>';
+      html += '  <div class="card-title"><span>期末精华套卷与全真模考（共 ' + DATA.mockSheets.length + ' 套）</span><span class="badge gold">整卷精刷 / 逐题计时双模式</span></div>';
       html += '  <div class="row">';
       html += '    <label class="toggle-label"><input type="radio" name="mockRole" value="self" checked/> 闭卷自测（考后强制采分点核对）</label>';
-      html += '    <label class="toggle-label"><input type="radio" name="mockRole" value="review"/> 开卷精研（边做边看提示）</label>';
+      html += '    <label class="toggle-label"><input type="radio" name="mockRole" value="review"/> 开卷精研（逐题模式同步显示题眼与题解）</label>';
       html += "  </div>";
+      html += '  <div class="grid-3">';
+      html += '    <button class="btn gold" id="mSmartEssence">🌟 智能抽精华综合卷 (9题)</button>';
+      html += '    <button class="btn" id="mRand">🎲 全库随机组卷 (8题)</button>';
+      html += '    <button class="btn warn" id="mWrong">❗ 错题专项重考</button>';
+      html += "  </div>";
+      html += "</section>";
+
+      html += '<section class="card stack">';
+      html += '  <div class="card-title"><span>🔥 精华与重点综合套卷（' + essenceSheets.length + ' 套 · 50 道不重样跨章母题精选）</span><span class="badge gold">期末必刷</span></div>';
       html += '  <div class="stack">';
-      DATA.mockSheets.forEach(function (sh) {
-        html += '<div class="formula-card"><div class="row-between"><strong>' + esc(sh.name) + '</strong><button class="btn sm primary" data-sheet="' + sh.id + '">启动此卷</button></div><div class="small muted">' + esc(sh.desc) + "</div></div>";
-      });
+      essenceSheets.forEach(function (sh) { html += renderSuiteCardHtml(sh, true); });
       html += "  </div>";
-      html += '  <div class="grid-2"><button class="btn gold" id="mRand">🎲 随机综合组卷 (8题)</button><button class="btn warn" id="mWrong">❗ 错题专项重考</button></div>';
+      html += "</section>";
+
+      html += '<section class="card stack">';
+      html += '  <div class="card-title"><span>📘 分阶与专项模拟卷（' + stdSheets.length + ' 套 · Sheet A–E）</span></div>';
+      html += '  <div class="stack">';
+      stdSheets.forEach(function (sh) { html += renderSuiteCardHtml(sh, false); });
+      html += "  </div>";
       html += "</section>";
 
       if (hist.length) {
@@ -972,9 +1232,11 @@
         const r = VIEW.querySelector('input[name="mockRole"]:checked');
         return r ? r.value : "self";
       }
-      VIEW.querySelectorAll("[data-sheet]").forEach(function (b) { b.addEventListener("click", function () { startMockSession(b.getAttribute("data-sheet"), chosenMode()); }); });
-      document.getElementById("mRand").addEventListener("click", function () { startMockSession("RAND", chosenMode()); });
-      document.getElementById("mWrong").addEventListener("click", function () { startMockSession("WRONG", chosenMode()); });
+      VIEW.querySelectorAll("[data-sheet]").forEach(function (b) { b.addEventListener("click", function () { startMockSession(b.getAttribute("data-sheet"), chosenMode(), "run"); }); });
+      VIEW.querySelectorAll("[data-sheet-paper]").forEach(function (b) { b.addEventListener("click", function () { startMockSession(b.getAttribute("data-sheet-paper"), chosenMode(), "paper"); }); });
+      document.getElementById("mSmartEssence").addEventListener("click", function () { startMockSession("SMART_ESSENCE", chosenMode(), "paper"); });
+      document.getElementById("mRand").addEventListener("click", function () { startMockSession("RAND", chosenMode(), "run"); });
+      document.getElementById("mWrong").addEventListener("click", function () { startMockSession("WRONG", chosenMode(), "run"); });
       VIEW.querySelectorAll("[data-hdel]").forEach(function (b) {
         b.addEventListener("click", function () {
           if (confirm("删除这条模考记录？")) { STORE.deleteMockRecord(b.getAttribute("data-hdel")); renderMock(); }
@@ -984,13 +1246,69 @@
     }
 
     const ms = mockState;
+    if (ms.phase === "paper") {
+      let html = '<section class="card hero-card stack">';
+      html += '  <div class="row-between"><span class="badge gold">整卷同屏精刷 · 共 ' + ms.items.length + ' 题</span><span id="mPaperClock" class="countdown-ring">' + fmtTime(ms.paperSec || 0) + "</span></div>";
+      html += '  <h2 style="margin:2px 0;font-size:16px;">' + esc(ms.sheetName) + "</h2>";
+      html += '  <div class="row">';
+      html += '    <button class="btn sm" id="mPaperPause">' + (ms.paused ? "继续计时" : "暂停") + "</button>";
+      html += '    <button class="btn sm" id="mToRun">⏱ 切换逐题模考</button>';
+      html += '    <button class="btn sm" id="mPaperAbort">退出套卷</button>';
+      html += '    <button class="btn sm ok" id="mPaperFinish">✓ 完成整卷 → 核对采分点打分</button>';
+      html += "  </div>";
+      html += "</section>";
+
+      ms.items.forEach(function (it, i) {
+        const p = getProblem(it.qid);
+        if (!p) return;
+        const ch = getChapter(p.chapter);
+        const isBonus = Boolean(ms.hasBonus && i === ms.items.length - 1);
+        html += '<section class="card stack">';
+        html += '  <div class="row-between"><span class="row"><span class="badge ' + (isBonus ? "gold" : "accent") + '">' + (isBonus ? "压轴加试" : "第 " + (i + 1) + " 题") + "</span>" + (ch ? '<span class="badge">Ch ' + ch.num + "</span>" : "") + '<span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + '</span></span><a class="btn sm" href="#/q/' + p.id + '">单题深练页 →</a></div>';
+        html += '  <h3 style="margin:0;font-size:15px;">' + esc(p.title) + "</h3>";
+        html += '  <div style="font-size:14.2px;line-height:1.6;">' + md(p.stem) + "</div>";
+        html += PAD.inlineHtml("q:" + p.id, { open: false });
+        html += '  <details><summary class="small">💡 题眼与三步提示</summary><div class="stack" style="margin-top:6px;"><div class="signal-box small"><strong>题眼：</strong>' + mm(p.signal) + "</div>";
+        p.hints.forEach(function (ht) { html += '<div class="step-hint-card small">' + mm(ht) + "</div>"; });
+        html += "  </div></details>";
+        html += '  <details><summary class="small">📖 完整规范解答与易错陷阱</summary><div class="stack" style="margin-top:6px;"><div class="sol-box small">' + md(p.solution) + '</div><div class="pitfall-box small"><strong>⚠ 易错陷阱：</strong>' + mm(p.pitfall) + "</div></div></details>";
+        html += "</section>";
+      });
+      html += '<section class="card"><button class="btn ok block" id="mPaperFinishBottom">✓ 交卷并进入逐题采分点核对 →</button></section>';
+
+      VIEW.innerHTML = html;
+      PAD.bind(VIEW, stemLookup);
+
+      const iv = setInterval(function () {
+        if (ms.paused) return;
+        ms.paperSec = (ms.paperSec || 0) + 1;
+        const c = document.getElementById("mPaperClock");
+        if (c) c.textContent = fmtTime(ms.paperSec);
+      }, 1000);
+      registerCleanup(function () { clearInterval(iv); });
+
+      document.getElementById("mPaperPause").addEventListener("click", function () { ms.paused = !ms.paused; document.getElementById("mPaperPause").textContent = ms.paused ? "继续计时" : "暂停"; });
+      document.getElementById("mToRun").addEventListener("click", function () { ms.phase = "run"; renderMock(); });
+      document.getElementById("mPaperAbort").addEventListener("click", function () { mockState = null; renderMock(); });
+      const goCheckP = function () { ms.phase = "selfcheck"; renderMock(); };
+      document.getElementById("mPaperFinish").addEventListener("click", goCheckP);
+      document.getElementById("mPaperFinishBottom").addEventListener("click", goCheckP);
+      return;
+    }
+
     if (ms.phase === "run") {
       const it = ms.items[ms.idx];
       const p = getProblem(it.qid);
       const sec = ms.elapsed[p.id] || 0;
       let html = '<section class="card stack">';
       html += '  <div class="row-between"><span class="badge accent">' + esc(ms.sheetName) + " · 第 " + (ms.idx + 1) + "/" + ms.items.length + ' 题</span><span id="mClock" class="countdown-ring">' + fmtTime(sec) + "</span></div>";
-      html += '  <div class="row"><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + '</span><button class="btn sm" id="mPause">' + (ms.paused ? "继续计时" : "暂停") + "</button></div>";
+      html += '  <div class="mock-qnav">';
+      ms.items.forEach(function (navIt, ni) {
+        const hasStroke = PAD.getStrokeCount("q:" + navIt.qid) > 0;
+        html += '<button type="button" class="mock-qpill' + (ni === ms.idx ? " active" : "") + (hasStroke ? " drawn" : "") + '" data-mjump="' + ni + '">' + (ni + 1) + (hasStroke ? "✎" : "") + "</button>";
+      });
+      html += "  </div>";
+      html += '  <div class="row"><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + '</span><button class="btn sm" id="mPause">' + (ms.paused ? "继续计时" : "暂停") + '</button><button class="btn sm" id="mToPaper">📄 切为整卷同屏</button></div>';
       html += '  <h2 style="margin:2px 0;font-size:16px;">' + esc(p.title) + "</h2>";
       html += "  <div>" + md(p.stem) + "</div>";
       if (ms.mode === "review") {
@@ -1017,7 +1335,11 @@
       }, 1000);
       registerCleanup(function () { clearInterval(iv); });
 
+      VIEW.querySelectorAll("[data-mjump]").forEach(function (jb) {
+        jb.addEventListener("click", function () { ms.idx = Number(jb.getAttribute("data-mjump")); renderMock(); });
+      });
       document.getElementById("mPause").addEventListener("click", function () { ms.paused = !ms.paused; document.getElementById("mPause").textContent = ms.paused ? "继续计时" : "暂停"; });
+      document.getElementById("mToPaper").addEventListener("click", function () { ms.phase = "paper"; renderMock(); });
       const mp = document.getElementById("mPrev"); if (mp) mp.addEventListener("click", function () { ms.idx--; renderMock(); });
       const mn = document.getElementById("mNext"); if (mn) mn.addEventListener("click", function () { ms.idx++; renderMock(); });
       const ma = document.getElementById("mAbort"); if (ma) ma.addEventListener("click", function () { mockState = null; renderMock(); });
@@ -1202,7 +1524,7 @@
     html += '<section class="card stack"><div class="card-title"><span>JSON 完整备份与说明书</span></div>';
     html += '<div class="row"><button class="btn" id="setExpFile">导出 JSON</button><label class="btn" style="cursor:pointer;">导入 JSON<input type="file" id="setImpFile" accept=".json" style="display:none;"/></label><button class="btn bad" id="setReset">重置全部高数进度</button></div>';
     html += '<details><summary>📖 展开内置《使用说明书》</summary><div class="md-content" style="margin-top:8px;">' + md(DATA.manualMd) + "</div></details>";
-    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.0</div>";
+    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.2</div>";
     html += "</section>";
 
     VIEW.innerHTML = html;
@@ -1286,10 +1608,10 @@
   applyTheme(STORE.getState().theme);
   window.addEventListener("hashchange", route);
   route();
-  STORE.syncFromServer().then(function (ch) { if (ch) { applyTheme(STORE.getState().theme); route(); } });
+  STORE.syncFromServer().then(function (ch) { if (ch) { applyTheme(STORE.getState().theme); if (!isEditingInput()) route(); } });
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible" && window.CALC_SIDECAR) {
-      STORE.syncFromServer().then(function (ch) { if (ch) { applyTheme(STORE.getState().theme); route(); showToast("已同步最新进度"); } });
+      STORE.syncFromServer().then(function (ch) { if (ch) { applyTheme(STORE.getState().theme); if (!isEditingInput()) route(); showToast("已同步最新进度"); } });
     }
   });
   if ("serviceWorker" in navigator && location.protocol === "https:" && !window.CALC_SIDECAR) {

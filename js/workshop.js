@@ -297,14 +297,23 @@
     });
   }
 
-  function renderSolver(host) {
-    const res = computeOdeAnalysis(odeParams);
+  function buildOdeAnalysisHtml(res) {
+    return (
+      '<div class="sol-box">' +
+      '  <div>' + mTex(res.eqTex, true) + "</div>" +
+      '  <div class="small"><strong>特征方程：</strong>' + mTex(res.charTex, false) + " · Δ = " + res.disc.toFixed(2).replace(/\.00$/, "") + "（" + esc(res.rootsDesc) + "）</div>" +
+      '  <div class="small" style="margin-top:4px;"><strong>齐次通解：</strong>' + mTex(res.yhTex, false) + "</div>" +
+      '  <div class="small" style="margin-top:4px;"><strong>重根阶数判定：</strong>' + mm(res.reason) + "</div>" +
+      '  <div style="margin-top:6px;"><strong>标准特解设法：</strong>' + mTex(res.ypTex, true) + "</div>" +
+      "</div>"
+    );
+  }
 
-    // Compute Taylor synthesis
+  function buildTaylorAnalysisHtml(combo) {
     const sumC = [0, 0, 0, 0, 0, 0];
     const termsTex = [];
     TAYLOR_BASIS.forEach(function (b) {
-      const k = Number(taylorCombo[b.id]) || 0;
+      const k = Number(combo[b.id]) || 0;
       if (k === 0) return;
       const sign = termsTex.length === 0 ? (k < 0 ? "-" : "") : (k < 0 ? " - " : " + ");
       const mag = Math.abs(k) === 1 ? "" : String(Math.abs(k));
@@ -318,7 +327,18 @@
         break;
       }
     }
+    let out = '<div class="signal-box"><strong>当前组合：</strong>' + mTex(termsTex.join("") || "0", false) + "</div>";
+    out += '<div class="table-wrap"><table><thead><tr><th>阶数</th><th>x</th><th>x²</th><th>x³</th><th>x⁴</th><th>x⁵</th></tr></thead><tbody><tr><td><strong>合并系数</strong></td>';
+    for (let i = 1; i <= 5; i++) {
+      const zero = Math.abs(sumC[i]) < 1e-8;
+      out += '<td style="' + (zero ? "color:var(--muted);" : "font-weight:700;color:var(--gold);") + '">' + (zero ? "0 (抵消)" : mTex(fmtFrac(sumC[i]), false)) + "</td>";
+    }
+    out += "</tr></tbody></table></div>";
+    out += '<div class="sol-box"><strong>精确主部无穷小：</strong>' + mTex(principal, true) + "</div>";
+    return out;
+  }
 
+  function renderSolver(host) {
     let h = '<div class="card stack">';
     h += '  <div class="card-title"><span>🧮 二阶常系数非齐次微分方程特解推演器</span><span class="badge gold">实时算 k ∈ {0,1,2}</span></div>';
     h += '  <div class="row">';
@@ -333,15 +353,9 @@
     h += '    <label class="lab-ctrl"><span>自由项类型</span><select id="odKind"><option value="exp"' + (odeParams.kind === "exp" ? " selected" : "") + '>多项式 × 指数 e^{λx}</option><option value="trig"' + (odeParams.kind === "trig" ? " selected" : "") + ">指数 × 三角 (sin/cos ωx)</option></select></label>";
     h += '    <label class="lab-ctrl"><span>λ（指数系数）</span><input type="number" step="1" id="odLam" value="' + odeParams.lam + '"/></label>';
     h += '    <label class="lab-ctrl"><span>多项式最高次数 m</span><select id="odDeg"><option value="0"' + (odeParams.deg === 0 ? " selected" : "") + '>0 次（常数）</option><option value="1"' + (odeParams.deg === 1 ? " selected" : "") + '>1 次</option><option value="2"' + (odeParams.deg === 2 ? " selected" : "") + '>2 次</option><option value="3"' + (odeParams.deg === 3 ? " selected" : "") + ">3 次</option></select></label>";
-    if (odeParams.kind === "trig") h += '    <label class="lab-ctrl"><span>角频率 ω</span><input type="number" step="0.5" min="0.5" id="odOm" value="' + odeParams.omega + '"/></label>';
+    h += '    <label class="lab-ctrl" id="odOmWrap"' + (odeParams.kind === "trig" ? "" : ' style="display:none;"') + '><span>角频率 ω</span><input type="number" step="0.5" min="0.5" id="odOm" value="' + odeParams.omega + '"/></label>';
     h += "  </div>";
-    h += '  <div class="sol-box">';
-    h += '    <div>' + mTex(res.eqTex, true) + "</div>";
-    h += '    <div class="small"><strong>特征方程：</strong>' + mTex(res.charTex, false) + " · Δ = " + res.disc.toFixed(2).replace(/\.00$/, "") + "（" + esc(res.rootsDesc) + "）</div>";
-    h += '    <div class="small" style="margin-top:4px;"><strong>齐次通解：</strong>' + mTex(res.yhTex, false) + "</div>";
-    h += '    <div class="small" style="margin-top:4px;"><strong>重根阶数判定：</strong>' + mm(res.reason) + "</div>";
-    h += '    <div style="margin-top:6px;"><strong>标准特解设法：</strong>' + mTex(res.ypTex, true) + "</div>";
-    h += "  </div>";
+    h += '  <div id="odeAnalysisMount"></div>';
     h += "</div>";
 
     h += '<div class="card stack">';
@@ -359,27 +373,68 @@
       h += '<label class="lab-ctrl"><span>' + esc(b.label) + '</span><input type="number" step="1" data-tcoef="' + b.id + '" value="' + val + '"/></label>';
     });
     h += "  </div>";
-    h += '  <div class="signal-box"><strong>当前组合：</strong>' + mTex(termsTex.join("") || "0", false) + "</div>";
-    h += '  <div class="table-wrap"><table><thead><tr><th>阶数</th><th>x</th><th>x²</th><th>x³</th><th>x⁴</th><th>x⁵</th></tr></thead><tbody><tr><td><strong>合并系数</strong></td>';
-    for (let i = 1; i <= 5; i++) {
-      const zero = Math.abs(sumC[i]) < 1e-8;
-      h += '<td style="' + (zero ? "color:var(--muted);" : "font-weight:700;color:var(--gold);") + '">' + (zero ? "0 (抵消)" : mTex(fmtFrac(sumC[i]), false)) + "</td>";
-    }
-    h += "</tr></tbody></table></div>";
-    h += '  <div class="sol-box"><strong>精确主部无穷小：</strong>' + mTex(principal, true) + "</div>";
+    h += '  <div id="taylorAnalysisMount" class="stack"></div>';
     h += "</div>";
 
     h += '<div class="card">' + global.CALC_PAD.inlineHtml("ws:solver", { open: true, title: "推演器配套自由演算草稿板" }) + "</div>";
 
     host.innerHTML = h;
-    global.CALC_PAD.bind(host, function () { return mTex(res.eqTex, false) + " &nbsp;→&nbsp; " + mTex(res.ypTex, false); });
+
+    const odeMount = host.querySelector("#odeAnalysisMount");
+    const taylorMount = host.querySelector("#taylorAnalysisMount");
+    const omWrap = host.querySelector("#odOmWrap");
+
+    function updateOde() {
+      const res = computeOdeAnalysis(odeParams);
+      odeMount.innerHTML = buildOdeAnalysisHtml(res);
+      omWrap.style.display = odeParams.kind === "trig" ? "" : "none";
+    }
+    function updateTaylor() {
+      taylorMount.innerHTML = buildTaylorAnalysisHtml(taylorCombo);
+    }
+    function syncInputsFromState() {
+      host.querySelector("#odP").value = odeParams.p;
+      host.querySelector("#odQ").value = odeParams.q;
+      host.querySelector("#odKind").value = odeParams.kind;
+      host.querySelector("#odLam").value = odeParams.lam;
+      host.querySelector("#odDeg").value = odeParams.deg;
+      host.querySelector("#odOm").value = odeParams.omega;
+      host.querySelectorAll("[data-tcoef]").forEach(function (inp) {
+        inp.value = Number(taylorCombo[inp.getAttribute("data-tcoef")]) || 0;
+      });
+    }
+
+    updateOde();
+    updateTaylor();
+    global.CALC_PAD.bind(host, function () {
+      const r = computeOdeAnalysis(odeParams);
+      return mTex(r.eqTex, false) + " &nbsp;→&nbsp; " + mTex(r.ypTex, false);
+    });
 
     const bindNum = function (sel, key) {
       const el = host.querySelector(sel);
-      if (el) el.addEventListener("change", function (e) { odeParams[key] = Number(e.target.value); renderSolver(host); });
+      if (!el) return;
+      const onVal = function (e) {
+        const raw = e.target.value;
+        if (raw === "" || raw === "-" || raw === "." || raw === "-.") return;
+        const n = Number(raw);
+        if (Number.isFinite(n)) {
+          odeParams[key] = n;
+          updateOde();
+        }
+      };
+      el.addEventListener("input", onVal);
+      el.addEventListener("change", function (e) {
+        const n = Number(e.target.value);
+        odeParams[key] = Number.isFinite(n) ? n : 0;
+        updateOde();
+      });
     };
     bindNum("#odP", "p"); bindNum("#odQ", "q"); bindNum("#odLam", "lam"); bindNum("#odDeg", "deg"); bindNum("#odOm", "omega");
-    host.querySelector("#odKind").addEventListener("change", function (e) { odeParams.kind = e.target.value; renderSolver(host); });
+    host.querySelector("#odKind").addEventListener("change", function (e) {
+      odeParams.kind = e.target.value;
+      updateOde();
+    });
 
     host.querySelectorAll("[data-odepre]").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -388,14 +443,26 @@
         else if (k === "res") odeParams = { p: 0, q: 1, kind: "trig", lam: 0, deg: 0, omega: 1 };
         else if (k === "r0") odeParams = { p: -3, q: 0, kind: "exp", lam: 0, deg: 1, omega: 1 };
         else if (k === "damp") odeParams = { p: 2, q: 5, kind: "trig", lam: -1, deg: 0, omega: 2 };
-        renderSolver(host);
+        syncInputsFromState();
+        updateOde();
       });
     });
 
     host.querySelectorAll("[data-tcoef]").forEach(function (inp) {
+      const key = inp.getAttribute("data-tcoef");
+      inp.addEventListener("input", function (e) {
+        const raw = e.target.value;
+        if (raw === "" || raw === "-") return;
+        const n = Number(raw);
+        if (Number.isFinite(n)) {
+          taylorCombo[key] = n;
+          updateTaylor();
+        }
+      });
       inp.addEventListener("change", function (e) {
-        taylorCombo[inp.getAttribute("data-tcoef")] = Number(e.target.value) || 0;
-        renderSolver(host);
+        const n = Number(e.target.value);
+        taylorCombo[key] = Number.isFinite(n) ? n : 0;
+        updateTaylor();
       });
     });
     host.querySelectorAll("[data-tpre]").forEach(function (b) {
@@ -406,7 +473,8 @@
         else if (k === "xarc") taylorCombo = { x: 1, arctan: -1 };
         else if (k === "exln") taylorCombo = { exp1: 1, ln: -1 };
         else taylorCombo = {};
-        renderSolver(host);
+        syncInputsFromState();
+        updateTaylor();
       });
     });
   }

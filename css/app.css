@@ -336,7 +336,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .star-btn.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); font-weight: 700; }
 
-select, input[type="text"], input[type="search"], textarea {
+select, input[type="text"], input[type="search"], input[type="number"], textarea {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -345,11 +345,87 @@ select, input[type="text"], input[type="search"], textarea {
   outline: none;
   max-width: 100%;
 }
+input[type="text"], input[type="search"], input[type="number"], textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  pointer-events: auto;
+}
 select:focus, input:focus, textarea:focus { border-color: var(--accent); }
 textarea { width: 100%; min-height: 76px; resize: vertical; }
 
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .filter-bar select, .filter-bar input[type="search"] { flex: 1 1 120px; min-width: 105px; }
+
+/* Dedicated Full-Width IME-Safe Search Box */
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 4px 9px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.search-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.search-ico {
+  color: var(--muted);
+  font-size: 14px;
+  flex-shrink: 0;
+  user-select: none;
+}
+.search-input {
+  flex: 1;
+  min-width: 0;
+  border: none !important;
+  background: transparent !important;
+  padding: 5px 2px !important;
+  font-size: 14.5px;
+  color: var(--text);
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.search-clear {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.search-clear:hover { border-color: var(--accent); color: var(--text); }
+.search-clear[hidden] { display: none !important; }
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.q-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.q-chip:hover { border-color: var(--accent); color: var(--text); }
+.q-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
 
 .toggle-label {
   display: inline-flex;
@@ -911,6 +987,7 @@ textarea { width: 100%; min-height: 76px; resize: vertical; }
 
 @media (max-width: 600px) {
   .scratchpad-canvas { height: 350px; }
+  .search-input, select, textarea { font-size: 16px; }
 }
 
 .step-hint-card {
@@ -929,7 +1006,55 @@ textarea { width: 100%; min-height: 76px; resize: vertical; }
   font-size: 12.8px;
 }
 
-/* Mock & History */
+/* Mock, Essence Suites & History */
+.suite-card.essence {
+  border: 1.5px solid var(--gold);
+  background: linear-gradient(135deg, var(--surface) 0%, var(--gold-soft) 145%);
+}
+.suite-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border);
+}
+.suite-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.2px;
+}
+.mock-qnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mock-qpill {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.mock-qpill:hover { border-color: var(--accent); }
+.mock-qpill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.mock-qpill.drawn { border-color: var(--gold); }
 .score-banner {
   padding: 14px;
   border-radius: var(--radius);
