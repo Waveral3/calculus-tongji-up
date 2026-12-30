@@ -212,7 +212,7 @@
     return (
       '<article class="formula-card' + (isStar ? " starred" : "") + '" data-fid="' + f.id + '">' +
       '  <div class="row-between">' +
-      '    <div class="row"><span class="badge accent">' + (ch ? "Ch " + ch.num : f.chapter) + '</span><span class="badge">' + esc(f.group) + "</span>" + (f.highFreq ? '<span class="badge gold">高频</span>' : "") + "</div>" +
+      '    <div class="row"><span class="badge accent">' + (ch ? "Ch " + ch.num : f.chapter) + '</span><span class="badge">' + esc(f.group) + "</span>" + (f.highFreq ? '<span class="badge gold">重要高频</span>' : "") + "</div>" +
       '    <div class="row">' +
       '      <button type="button" class="star-btn' + (isMast ? " on" : "") + '" data-fmast="' + f.id + '">' + (isMast ? "✓ 已掌握" : "○ 未标记") + "</button>" +
       '      <button type="button" class="star-btn' + (isStar ? " on" : "") + '" data-fstar="' + f.id + '">' + (isStar ? "★ 已收藏" : "☆ 收藏") + "</button>" +
@@ -474,7 +474,7 @@
   // VIEW 3: FORMULA COMPENDIUM (#/formulas) — Persistent IME-Safe Search
   // ==========================================================
   let fState = { chapter: "all", group: "all", starOnly: false, hfOnly: false, q: "" };
-  const FORMULA_CHIPS = ["等价", "泰勒", "麦克劳林", "莱布尼茨", "分部", "变上限", "华里士", "旋转体", "特解"];
+  const FORMULA_CHIPS = ["二次根式", "等价", "泰勒", "麦克劳林", "莱布尼茨", "分部", "变上限", "华里士", "旋转体", "特解"];
 
   function renderFormulas() {
     setActiveNav("formulas");
@@ -503,7 +503,7 @@
     html += '  <div class="row">';
     html += '    <label class="toggle-label"><input type="checkbox" id="fMask"' + (mask ? " checked" : "") + "> <strong>🙈 遮住公式默写自测</strong></label>";
     html += '    <label class="toggle-label"><input type="checkbox" id="fStar"' + (fState.starOnly ? " checked" : "") + "> ⭐ 仅看收藏薄弱</label>";
-    html += '    <label class="toggle-label"><input type="checkbox" id="fHf"' + (fState.hfOnly ? " checked" : "") + "> 🔥 仅看高频必考</label>";
+    html += '    <label class="toggle-label"><input type="checkbox" id="fHf"' + (fState.hfOnly ? " checked" : "") + "> 🔥 仅看重要高频公式</label>";
     html += "  </div>";
     html += "</section>";
     html += '<div id="fResults" class="stack"></div>';
@@ -1524,7 +1524,7 @@
     html += '<section class="card stack"><div class="card-title"><span>JSON 完整备份与说明书</span></div>';
     html += '<div class="row"><button class="btn" id="setExpFile">导出 JSON</button><label class="btn" style="cursor:pointer;">导入 JSON<input type="file" id="setImpFile" accept=".json" style="display:none;"/></label><button class="btn bad" id="setReset">重置全部高数进度</button></div>';
     html += '<details><summary>📖 展开内置《使用说明书》</summary><div class="md-content" style="margin-top:8px;">' + md(DATA.manualMd) + "</div></details>";
-    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.2</div>";
+    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.3</div>";
     html += "</section>";
 
     VIEW.innerHTML = html;
