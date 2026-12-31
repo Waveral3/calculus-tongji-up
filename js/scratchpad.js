@@ -39,6 +39,15 @@
     return window.innerWidth >= 600 ? 440 : 350;
   }
 
+  const MIN_INLINE_H = 220;
+  const MAX_INLINE_H = 2600;
+  const HEIGHT_STEP = 260;
+
+  function computeInlineHeight(entry) {
+    const raw = Math.round(baseInlineHeight() + (entry.extraHeight || 0));
+    return Math.max(MIN_INLINE_H, Math.min(MAX_INLINE_H, raw));
+  }
+
   function esc(s) {
     return (global.CALC_MD && global.CALC_MD.escape)
       ? global.CALC_MD.escape(s)
@@ -76,7 +85,12 @@
     h += '<button type="button" class="btn sm" data-pundo="1">↩ 撤销</button>';
     h += '<button type="button" class="btn sm" data-pclear="1">🗑 清空</button>';
     if (!isFullscreen) {
-      h += '<button type="button" class="btn sm" data-pextend="1">➕ 加长 (+260px)</button>';
+      const curH = computeInlineHeight(entry);
+      const isDefault = Math.abs(entry.extraHeight || 0) < 2;
+      h += '<button type="button" class="btn sm" data-pextend="1"' + (curH >= MAX_INLINE_H ? " disabled" : "") + '>➕ 加长</button>';
+      h += '<button type="button" class="btn sm" data-pshrink="1"' + (curH <= MIN_INLINE_H ? " disabled" : "") + '>➖ 缩小</button>';
+      h += '<button type="button" class="btn sm" data-preset="1"' + (isDefault ? " disabled" : "") + '>↺ 复原</button>';
+      h += '<span class="small muted pad-h-lbl" data-phlbl>' + curH + 'px</span>';
       h += '<button type="button" class="btn sm primary" data-pfs="1">⛶ 全屏带题干演算</button>';
     } else {
       h += '<button type="button" class="btn sm primary" data-pclose="1">✓ 完成并收起全屏</button>';
@@ -260,7 +274,19 @@
     });
     const ex = tbRoot.querySelector("[data-pextend]");
     if (ex) ex.addEventListener("click", function () {
-      entry.extraHeight = (entry.extraHeight || 0) + 260;
+      const cur = computeInlineHeight(entry);
+      entry.extraHeight = Math.min(MAX_INLINE_H, cur + HEIGHT_STEP) - baseInlineHeight();
+      afterUpdate("resize");
+    });
+    const sh = tbRoot.querySelector("[data-pshrink]");
+    if (sh) sh.addEventListener("click", function () {
+      const cur = computeInlineHeight(entry);
+      entry.extraHeight = Math.max(MIN_INLINE_H, cur - HEIGHT_STEP) - baseInlineHeight();
+      afterUpdate("resize");
+    });
+    const rs = tbRoot.querySelector("[data-preset]");
+    if (rs) rs.addEventListener("click", function () {
+      entry.extraHeight = 0;
       afterUpdate("resize");
     });
   }
@@ -336,11 +362,12 @@
     const body = slotEl.querySelector(".pad-body");
     if (!body) return;
 
-    const h = baseInlineHeight() + (entry.extraHeight || 0);
+    const h = computeInlineHeight(entry);
     body.innerHTML =
       toolbarHtml(entry, false) +
       '<div class="scratchpad-wrap">' +
       '  <canvas class="scratchpad-canvas' + (entry.grid ? " grid-bg" : "") + '" style="height:' + h + 'px;" aria-label="手绘演算画板"></canvas>' +
+      '  <div class="pad-resize-handle" data-presize="1" title="上下拖动自由调节草稿高度">══ 拖动调节高度 · ' + h + 'px ══</div>' +
       "</div>";
 
     const canvas = body.querySelector("canvas");
@@ -356,12 +383,48 @@
     }
 
     attachDrawing(canvas, entry, syncStat);
+
+    const handle = body.querySelector("[data-presize]");
+    if (handle) {
+      let dragging = false;
+      let startY = 0;
+      let startH = h;
+      let liveH = h;
+      handle.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+        dragging = true;
+        startY = e.clientY;
+        startH = computeInlineHeight(entry);
+        liveH = startH;
+        handle.classList.add("dragging");
+      });
+      handle.addEventListener("pointermove", function (e) {
+        if (!dragging) return;
+        e.preventDefault();
+        liveH = Math.max(MIN_INLINE_H, Math.min(MAX_INLINE_H, Math.round(startH + (e.clientY - startY))));
+        canvas.style.height = liveH + "px";
+        handle.textContent = "══ 拖动调节高度 · " + liveH + "px ══";
+        const lbl = body.querySelector("[data-phlbl]");
+        if (lbl) lbl.textContent = liveH + "px";
+      });
+      const endDrag = function () {
+        if (!dragging) return;
+        dragging = false;
+        handle.classList.remove("dragging");
+        entry.extraHeight = liveH - baseInlineHeight();
+        mountInline(slotEl, stemLookupFn);
+      };
+      handle.addEventListener("pointerup", endDrag);
+      handle.addEventListener("pointercancel", endDrag);
+    }
+
     wireToolbar(
       body.querySelector(".pad-toolbar"),
       entry,
       function () {
         const br = body.getBoundingClientRect();
-        return { w: Math.max(260, Math.round(br.width || lw)), h: baseInlineHeight() + (entry.extraHeight || 0) };
+        return { w: Math.max(260, Math.round(br.width || lw)), h: computeInlineHeight(entry) };
       },
       function () { return canvas; },
       function (kind) {

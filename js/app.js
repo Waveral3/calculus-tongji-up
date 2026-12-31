@@ -9,6 +9,7 @@
   const MD = window.CALC_MD;
   const STORE = window.CALC_STORE;
   const PAD = window.CALC_PAD;
+  const EXPORTER = window.CALC_EXPORT;
   const WORKSHOP = window.CALC_WORKSHOP;
   const LAB = window.CALC_LAB;
   const VIEW = document.getElementById("view");
@@ -35,6 +36,7 @@
       try { fn(); } catch (e) {}
     }
     if (PAD && typeof PAD.closeFullscreen === "function") PAD.closeFullscreen();
+    if (EXPORTER && typeof EXPORTER.closeModal === "function") EXPORTER.closeModal();
   }
 
   let toastTimer = null;
@@ -316,7 +318,7 @@
     const essenceSheets = DATA.mockSheets.filter(function (s) { return s.group === "essence"; });
     if (essenceSheets.length) {
       html += '<section class="card stack">';
-      html += '  <div class="card-title"><span>🔥 5 套精华与重点综合套卷（50 道不重样跨章母题精选）</span><a class="small" href="#/mock">全部 10 套套卷 →</a></div>';
+      html += '  <div class="card-title"><span>🔥 5 套精华与重点综合套卷（50 道不重样跨章母题精选）</span><div class="row"><button type="button" class="btn sm gold" id="homeExportEssence">📤 导出5套精华合集(图/文档)</button><a class="small" href="#/mock">全部 10 套套卷 →</a></div></div>';
       html += '  <div class="grid-2">';
       essenceSheets.forEach(function (sh) {
         const cnt = sh.items.length + (sh.bonus ? 1 : 0);
@@ -386,6 +388,8 @@
     html += "</section>";
 
     VIEW.innerHTML = html;
+    const hee = document.getElementById("homeExportEssence");
+    if (hee && EXPORTER) hee.addEventListener("click", function () { EXPORTER.openModal(DATA, "ESSENCE_ALL"); });
     VIEW.querySelectorAll("[data-home-paper]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         startMockSession(btn.getAttribute("data-home-paper"), "self", "paper", true);
@@ -1133,6 +1137,7 @@
     h += '    <div class="row">';
     h += '      <button type="button" class="btn sm ' + (isEssence ? "gold" : "") + '" data-sheet-paper="' + sh.id + '">📄 整卷同屏精刷</button>';
     h += '      <button type="button" class="btn sm primary" data-sheet="' + sh.id + '">⏱ 逐题计时模考</button>';
+    h += '      <button type="button" class="btn sm" data-sheet-export="' + sh.id + '">📤 导出图/文档</button>';
     h += "    </div>";
     h += "  </div>";
     h += '  <div style="font-weight:700;font-size:14px;">' + esc(sh.name) + "</div>";
@@ -1203,6 +1208,7 @@
       html += '    <button class="btn" id="mRand">🎲 全库随机组卷 (8题)</button>';
       html += '    <button class="btn warn" id="mWrong">❗ 错题专项重考</button>';
       html += "  </div>";
+      html += '  <button type="button" class="btn primary block" id="mExportBundle">📦 合并导出照片 / 文档（多套聚集在一起：PNG / PDF / Word / MD）</button>';
       html += "</section>";
 
       html += '<section class="card stack">';
@@ -1234,6 +1240,9 @@
       }
       VIEW.querySelectorAll("[data-sheet]").forEach(function (b) { b.addEventListener("click", function () { startMockSession(b.getAttribute("data-sheet"), chosenMode(), "run"); }); });
       VIEW.querySelectorAll("[data-sheet-paper]").forEach(function (b) { b.addEventListener("click", function () { startMockSession(b.getAttribute("data-sheet-paper"), chosenMode(), "paper"); }); });
+      VIEW.querySelectorAll("[data-sheet-export]").forEach(function (b) { b.addEventListener("click", function () { if (EXPORTER) EXPORTER.openModal(DATA, b.getAttribute("data-sheet-export")); }); });
+      const mbx = document.getElementById("mExportBundle");
+      if (mbx && EXPORTER) mbx.addEventListener("click", function () { EXPORTER.openModal(DATA, "ESSENCE_ALL"); });
       document.getElementById("mSmartEssence").addEventListener("click", function () { startMockSession("SMART_ESSENCE", chosenMode(), "paper"); });
       document.getElementById("mRand").addEventListener("click", function () { startMockSession("RAND", chosenMode(), "run"); });
       document.getElementById("mWrong").addEventListener("click", function () { startMockSession("WRONG", chosenMode(), "run"); });
@@ -1253,6 +1262,7 @@
       html += '  <div class="row">';
       html += '    <button class="btn sm" id="mPaperPause">' + (ms.paused ? "继续计时" : "暂停") + "</button>";
       html += '    <button class="btn sm" id="mToRun">⏱ 切换逐题模考</button>';
+      html += '    <button class="btn sm" id="mExportCurrent">📤 导出本卷</button>';
       html += '    <button class="btn sm" id="mPaperAbort">退出套卷</button>';
       html += '    <button class="btn sm ok" id="mPaperFinish">✓ 完成整卷 → 核对采分点打分</button>';
       html += "  </div>";
@@ -1289,6 +1299,8 @@
 
       document.getElementById("mPaperPause").addEventListener("click", function () { ms.paused = !ms.paused; document.getElementById("mPaperPause").textContent = ms.paused ? "继续计时" : "暂停"; });
       document.getElementById("mToRun").addEventListener("click", function () { ms.phase = "run"; renderMock(); });
+      const mecp = document.getElementById("mExportCurrent");
+      if (mecp && EXPORTER) mecp.addEventListener("click", function () { EXPORTER.openModal(DATA, { customTitle: ms.sheetName, customItems: ms.items }); });
       document.getElementById("mPaperAbort").addEventListener("click", function () { mockState = null; renderMock(); });
       const goCheckP = function () { ms.phase = "selfcheck"; renderMock(); };
       document.getElementById("mPaperFinish").addEventListener("click", goCheckP);
@@ -1308,7 +1320,7 @@
         html += '<button type="button" class="mock-qpill' + (ni === ms.idx ? " active" : "") + (hasStroke ? " drawn" : "") + '" data-mjump="' + ni + '">' + (ni + 1) + (hasStroke ? "✎" : "") + "</button>";
       });
       html += "  </div>";
-      html += '  <div class="row"><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + '</span><button class="btn sm" id="mPause">' + (ms.paused ? "继续计时" : "暂停") + '</button><button class="btn sm" id="mToPaper">📄 切为整卷同屏</button></div>';
+      html += '  <div class="row"><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + '</span><button class="btn sm" id="mPause">' + (ms.paused ? "继续计时" : "暂停") + '</button><button class="btn sm" id="mToPaper">📄 切为整卷同屏</button><button class="btn sm" id="mExportCurrent">📤 导出本卷</button></div>';
       html += '  <h2 style="margin:2px 0;font-size:16px;">' + esc(p.title) + "</h2>";
       html += "  <div>" + md(p.stem) + "</div>";
       if (ms.mode === "review") {
@@ -1340,6 +1352,8 @@
       });
       document.getElementById("mPause").addEventListener("click", function () { ms.paused = !ms.paused; document.getElementById("mPause").textContent = ms.paused ? "继续计时" : "暂停"; });
       document.getElementById("mToPaper").addEventListener("click", function () { ms.phase = "paper"; renderMock(); });
+      const mecr = document.getElementById("mExportCurrent");
+      if (mecr && EXPORTER) mecr.addEventListener("click", function () { EXPORTER.openModal(DATA, { customTitle: ms.sheetName, customItems: ms.items }); });
       const mp = document.getElementById("mPrev"); if (mp) mp.addEventListener("click", function () { ms.idx--; renderMock(); });
       const mn = document.getElementById("mNext"); if (mn) mn.addEventListener("click", function () { ms.idx++; renderMock(); });
       const ma = document.getElementById("mAbort"); if (ma) ma.addEventListener("click", function () { mockState = null; renderMock(); });
@@ -1524,7 +1538,7 @@
     html += '<section class="card stack"><div class="card-title"><span>JSON 完整备份与说明书</span></div>';
     html += '<div class="row"><button class="btn" id="setExpFile">导出 JSON</button><label class="btn" style="cursor:pointer;">导入 JSON<input type="file" id="setImpFile" accept=".json" style="display:none;"/></label><button class="btn bad" id="setReset">重置全部高数进度</button></div>';
     html += '<details><summary>📖 展开内置《使用说明书》</summary><div class="md-content" style="margin-top:8px;">' + md(DATA.manualMd) + "</div></details>";
-    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.3</div>";
+    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.4</div>";
     html += "</section>";
 
     VIEW.innerHTML = html;
