@@ -528,7 +528,7 @@ textarea { width: 100%; min-height: 76px; resize: vertical; }
   vertical-align: middle;
   margin: 0 0.08em;
 }
-.m-sqrt-idx { font-size: 0.65em; margin-right: -0.18em; vertical-align: super; }
+.m-sqrt-idx { font-size: 0.65em; margin-right: -0.18em; position: relative; top: -0.55em; }
 .m-sqrt-sign { font-size: 1.16em; line-height: 1; padding-right: 0.04em; }
 .m-rad {
   border-top: 1.25px solid currentColor;
@@ -536,9 +536,9 @@ textarea { width: 100%; min-height: 76px; resize: vertical; }
   display: inline-block;
 }
 
-.m-atom { display: inline-flex; align-items: baseline; }
-.m-sup, .m-prime { font-size: 0.72em; vertical-align: 0.45em; line-height: 1; }
-.m-sub { font-size: 0.72em; vertical-align: -0.24em; line-height: 1; }
+.m-atom { display: inline; white-space: nowrap; }
+.m-sup, .m-prime { font-size: 0.72em; vertical-align: 0.48em; line-height: 0; }
+.m-sub { font-size: 0.72em; vertical-align: -0.25em; line-height: 0; }
 .m-subsup {
   display: inline-flex;
   flex-direction: column;
