@@ -1184,6 +1184,185 @@ details > summary { cursor: pointer; font-weight: 600; color: var(--accent); use
   border-radius: 6px;
 }
 
+/* ==========================================================
+   In-App Standard 2-Page Printed Exam View & @media print
+   ========================================================== */
+.print-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 9px 11px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.print-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.print-inline-png {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.print-inline-png:empty { display: none; }
+
+.print-sheet-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+.print-sheet-stage .exam-page {
+  width: 100%;
+  max-width: 210mm;
+  min-height: 280mm;
+  padding: 13mm 14mm 11mm 14mm;
+  background: #f6f4ec;
+  color: #111111;
+  font-family: "SimSun", "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif;
+  font-size: 13.5px;
+  line-height: 1.56;
+  border: 1px solid #d4cfc0;
+  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.print-sheet-stage .std-title-main { font-family: "SimHei", "Heiti SC", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 23px; font-weight: 800; text-align: center; letter-spacing: 2.5px; margin: 2px 0 4px; color: #111; }
+.print-sheet-stage .std-title-sub { font-family: "SimHei", "Heiti SC", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 16.5px; font-weight: 700; text-align: center; letter-spacing: 1px; margin: 0 0 9px; color: #111; }
+.print-sheet-stage .std-meta-row { text-align: center; font-size: 12.2px; font-weight: 600; font-family: "SimHei", "PingFang SC", "Microsoft YaHei", sans-serif; margin: 0 0 8px; }
+.print-sheet-stage .std-meta-row span { margin: 0 7px; white-space: nowrap; }
+.print-sheet-stage .std-stu-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12.2px; margin: 0 0 8px; white-space: nowrap; }
+.print-sheet-stage .std-stu-line { display: inline-block; border-bottom: 1px solid #222; min-width: 58px; height: 13px; }
+.print-sheet-stage .std-stu-line.wide { min-width: 78px; }
+.print-sheet-stage .std-grade-tbl { width: 100%; border-collapse: collapse; margin: 0 0 8px; font-size: 12.2px; text-align: center; table-layout: fixed; }
+.print-sheet-stage .std-grade-tbl th, .print-sheet-stage .std-grade-tbl td { border: 1px solid #222; padding: 3px 4px; height: 24px; font-weight: normal; color: #111; background: transparent; }
+.print-sheet-stage .std-grade-tbl th { font-family: "SimHei", "PingFang SC", "Microsoft YaHei", sans-serif; font-weight: 700; }
+.print-sheet-stage .std-sec-hd { font-family: "SimHei", "Heiti SC", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 13.8px; font-weight: 700; margin: 8px 0 4px; color: #111; }
+.print-sheet-stage .std-q-mcq { margin: 3px 0 5px; }
+.print-sheet-stage .std-q-stem { margin: 0 0 2px; line-height: 1.46; }
+.print-sheet-stage .std-opts { display: grid; gap: 2px 10px; padding-left: 18px; margin-top: 1px; }
+.print-sheet-stage .std-opts.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.print-sheet-stage .std-opts.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.print-sheet-stage .std-opt { line-height: 1.46; overflow-wrap: anywhere; }
+.print-sheet-stage .std-q-fill { margin: 6px 0; line-height: 1.56; }
+.print-sheet-stage .std-blank { display: inline-block; border-bottom: 1px solid #222; min-width: 96px; margin: 0 3px; height: 14px; vertical-align: -2px; }
+.print-sheet-stage .std-p2-hd { font-family: "SimHei", "Heiti SC", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 17.5px; font-weight: 800; text-align: center; line-height: 1.45; letter-spacing: 0.8px; padding-bottom: 9px; margin-bottom: 14px; border-bottom: 1.5px solid #222; color: #111; }
+.print-sheet-stage .std-q-calc { margin: 14px 0 20px; line-height: 1.65; }
+.print-sheet-stage .std-q-proof { margin: 16px 0 22px; line-height: 1.68; }
+.print-sheet-stage .std-q-calc > p:first-child, .print-sheet-stage .std-q-proof > p:first-child { display: inline; }
+.print-sheet-stage .std-footer { margin-top: auto; padding-top: 8px; text-align: center; font-size: 11.5px; color: #333; letter-spacing: 0.4px; }
+.print-sheet-stage .math-display { background: transparent; border: none; padding: 3px 0; margin: 4px 0; color: #111; }
+.print-sheet-stage .math-inline { color: #111; }
+.print-sheet-stage .ans-wrap { width: 100%; max-width: 210mm; background: #fff; color: #111; border: 1px solid #d4cfc0; padding: 14px 16px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08); font-family: "SimSun", "Songti SC", "Microsoft YaHei", serif; }
+.print-sheet-stage .ans-tbl { width: 100%; border-collapse: collapse; margin: 6px 0 12px; text-align: center; font-size: 12.5px; table-layout: fixed; }
+.print-sheet-stage .ans-tbl th, .print-sheet-stage .ans-tbl td { border: 1px solid #222; padding: 4px 4px; color: #111; background: transparent; }
+.print-sheet-stage .ans-item { margin: 8px 0; padding-bottom: 8px; border-bottom: 1px dashed #bbb; }
+.print-sheet-stage .ans-item p { margin: 3px 0; }
+
+/* In-app print overlay for secondary card-style bundle */
+.inapp-print-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  background: #f3f1f8;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.inapp-print-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #2e1065;
+  color: #fff;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.inapp-print-body {
+  padding: 10px;
+  background: #f3f1f8;
+  color: #191426;
+  flex: 1;
+}
+
+@media (max-width: 820px) {
+  .print-sheet-stage .exam-page {
+    min-height: 0;
+    padding: 14px 11px 12px;
+    font-size: 12.8px;
+    overflow: visible;
+  }
+  .print-sheet-stage .std-title-main { font-size: 18px; letter-spacing: 1px; }
+  .print-sheet-stage .std-title-sub { font-size: 14px; }
+  .print-sheet-stage .std-meta-row span { margin: 0 4px; }
+  .print-sheet-stage .std-stu-row { flex-wrap: wrap; white-space: normal; gap: 4px 10px; }
+  .print-sheet-stage .std-stu-line { min-width: 50px; }
+  .print-sheet-stage .std-opts.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .print-sheet-stage .std-grade-tbl { font-size: 11px; }
+  .print-sheet-stage .std-blank { min-width: 68px; }
+  .print-sheet-stage .std-q-calc { margin: 11px 0 14px; overflow-x: auto; }
+  .print-sheet-stage .std-q-proof { margin: 12px 0 16px; overflow-x: auto; }
+}
+@media (max-width: 520px) {
+  .print-sheet-stage .std-opts.c2,
+  .print-sheet-stage .std-opts.c4 { grid-template-columns: 1fr; padding-left: 12px; }
+  .print-sheet-stage .std-q-mcq { overflow-x: auto; }
+  .print-sheet-stage .std-q-fill { overflow-x: auto; }
+  .print-sheet-stage .math-expr { white-space: normal; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 14mm; }
+  html, body { background: #fff !important; color: #111 !important; }
+  body.print-exam-mode .topbar,
+  body.print-exam-mode .main-nav,
+  body.print-exam-mode .print-toolbar,
+  body.print-exam-mode .print-inline-png,
+  body.print-exam-mode .toast { display: none !important; }
+  body.print-exam-mode .app-shell { max-width: none !important; margin: 0 !important; }
+  body.print-exam-mode .view-container { padding: 0 !important; gap: 0 !important; }
+  body.print-exam-mode .print-sheet-stage { gap: 0 !important; display: block !important; }
+  body.print-exam-mode .print-sheet-stage .exam-page {
+    width: auto !important;
+    max-width: none !important;
+    height: 272mm !important;
+    min-height: 272mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    overflow: hidden !important;
+  }
+  body.print-exam-mode .print-sheet-stage .exam-page:last-of-type { page-break-after: auto !important; break-after: auto !important; }
+  body.print-exam-mode .print-sheet-stage .std-opts.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  body.print-exam-mode .print-sheet-stage .std-opts.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  body.print-exam-mode .print-sheet-stage .std-stu-row { flex-wrap: nowrap !important; white-space: nowrap !important; }
+  body.print-exam-mode .print-sheet-stage .ans-wrap { border: none !important; box-shadow: none !important; max-width: none !important; padding: 0 !important; page-break-after: always !important; break-after: page !important; }
+  body.print-exam-mode .print-sheet-stage .ans-wrap:last-of-type { page-break-after: auto !important; break-after: auto !important; }
+
+  body.print-overlay-mode #app,
+  body.print-overlay-mode .toast,
+  body.print-overlay-mode .export-modal-backdrop,
+  body.print-overlay-mode .inapp-print-bar { display: none !important; }
+  body.print-overlay-mode .inapp-print-overlay { position: static !important; overflow: visible !important; background: #fff !important; }
+  body.print-overlay-mode .inapp-print-body { padding: 0 !important; background: #fff !important; }
+}
+
 .toast {
   position: fixed;
   bottom: 20px;

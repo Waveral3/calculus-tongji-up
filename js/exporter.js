@@ -658,6 +658,57 @@
     document.body.removeChild(a);
   }
 
+  let activePrintOverlay = null;
+
+  function closePrintOverlay() {
+    if (!activePrintOverlay) return;
+    const { overlay, keyListener } = activePrintOverlay;
+    if (keyListener) window.removeEventListener("keydown", keyListener);
+    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    activePrintOverlay = null;
+    document.body.classList.remove("print-overlay-mode");
+    document.body.style.overflow = "";
+  }
+
+  function openInAppPrintOverlay(title, fullHtmlDoc, fallbackFilename) {
+    closeModal();
+    closePrintOverlay();
+    const bodyMatch = fullHtmlDoc.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    const styleMatch = fullHtmlDoc.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+    const rawBody = (bodyMatch ? bodyMatch[1] : fullHtmlDoc).replace(/<div class="no-print">[\s\S]*?<\/div>/i, "");
+
+    const overlay = document.createElement("div");
+    overlay.id = "calcInAppPrintOverlay";
+    overlay.className = "inapp-print-overlay";
+    overlay.innerHTML =
+      '<div class="inapp-print-bar">' +
+      '  <button type="button" class="btn primary sm" id="inappPrintBack">← 返回</button>' +
+      '  <strong class="small" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(title) + "</strong>" +
+      '  <button type="button" class="btn gold sm" id="inappPrintGo">🖨️ 打印 / 存 PDF</button>' +
+      '  <button type="button" class="btn sm" id="inappPrintDl">🌐 下载 HTML</button>' +
+      "</div>" +
+      '<div id="calcInAppPrintBody" class="inapp-print-body">' +
+      (styleMatch ? "<style>" + styleMatch[1].replace(/\bbody\b/g, ".inapp-print-body") + "</style>" : "") +
+      rawBody +
+      "</div>";
+
+    document.body.appendChild(overlay);
+    document.body.classList.add("print-overlay-mode");
+    document.body.style.overflow = "hidden";
+
+    overlay.querySelector("#inappPrintBack").addEventListener("click", closePrintOverlay);
+    overlay.querySelector("#inappPrintGo").addEventListener("click", function () {
+      try { window.print(); } catch (e) {}
+    });
+    overlay.querySelector("#inappPrintDl").addEventListener("click", function () {
+      downloadBlob(fullHtmlDoc, fallbackFilename, "text/html;charset=utf-8");
+    });
+
+    const keyListener = function (e) { if (e.key === "Escape") closePrintOverlay(); };
+    window.addEventListener("keydown", keyListener);
+    activePrintOverlay = { overlay: overlay, keyListener: keyListener };
+  }
+
   function closeModal() {
     if (!activeBackdrop) return;
     const { backdrop, keyListener } = activeBackdrop;
@@ -832,18 +883,8 @@
       const info = getCollected();
       if (!info.collected.totalCount) { statusEl.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
       const htmlDoc = buildPrintHtml(DATA, info.title, info.collected, info.opts);
-      const win = window.open("", "_blank");
-      if (win && win.document) {
-        win.document.open();
-        win.document.write(htmlDoc);
-        win.document.close();
-        setTimeout(function () { try { win.focus(); win.print(); } catch (e) {} }, 250);
-        statusEl.textContent = "✅ 已打开 A4 排版打印窗口，请选择「另存为 PDF」保存！";
-      } else {
-        const fn = sanitizeFilename(info.title + (info.opts.includeSolutions ? "_含解答" : "_纯题卷")) + ".html";
-        downloadBlob(htmlDoc, fn, "text/html;charset=utf-8");
-        statusEl.textContent = "⚠ 浏览器拦截了弹窗，已自动下载独立 A4 HTML 文档，打开后按 Ctrl+P 即可另存 PDF。";
-      }
+      const fn = sanitizeFilename(info.title + (info.opts.includeSolutions ? "_含解答" : "_纯题卷")) + ".html";
+      openInAppPrintOverlay(info.title, htmlDoc, fn);
     });
 
     modal.querySelector("#expDlHtml").addEventListener("click", function () {
@@ -1026,50 +1067,62 @@
     return p1 + p2;
   }
 
+  function renderSingleStandardAnswerHtml(DATA, ex) {
+    const letters = ["A", "B", "C", "D"];
+    let body = '<div class="ans-wrap">';
+    body += '<div class="std-title-main" style="font-size:20px;">' + esc(ex.title) + "期末模拟试题（" + esc(ex.code) + "）</div>";
+    body += '<div class="std-title-sub" style="font-size:15px;">参考答案与评分标准</div>';
+    body += '<div class="std-sec-hd">一、单项选择题答案（每题 3 分，共 24 分）</div>';
+    body += '<table class="ans-tbl"><thead><tr><th>题号</th>';
+    for (let i = 1; i <= 8; i++) body += "<th>" + i + "</th>";
+    body += "</tr></thead><tbody><tr><td>答案</td>";
+    ex.mcqs.forEach(function (q) { body += "<td><strong>" + letters[q.answer] + "</strong></td>"; });
+    body += "</tr></tbody></table>";
+    ex.mcqs.forEach(function (q, i) {
+      body += '<div style="font-size:12px;margin:2px 0;">' + (i + 1) + ". （" + letters[q.answer] + "）" + mm(q.note) + "</div>";
+    });
+    body += '<div class="std-sec-hd">二、填空题答案（每题 3 分，共 18 分）</div>';
+    ex.blanks.forEach(function (b, i) {
+      body += '<div style="margin:4px 0;">' + (i + 9) + ". " + mm(b.answer) + "</div>";
+    });
+    body += '<div class="std-sec-hd">三、计算题解析（每题 6 分，共 48 分）</div>';
+    ex.computeQids.forEach(function (qid, i) {
+      const p = getProb(DATA, qid);
+      if (!p) return;
+      body += '<div class="ans-item"><div><strong>' + (i + 15) + ".</strong> " + mm(p.title) + " <span>[" + p.id.toUpperCase() + "]</span></div><div>" + md(p.solution) + '</div><div style="font-size:11.8px;color:#333;"><strong>易错提示：</strong>' + mm(p.pitfall) + "</div></div>";
+    });
+    body += '<div class="std-sec-hd">四、证明题解析（每题 5 分，共 10 分）</div>';
+    ex.proofQids.forEach(function (qid, i) {
+      const p = getProb(DATA, qid);
+      if (!p) return;
+      body += '<div class="ans-item"><div><strong>' + (i + 23) + ".</strong> " + mm(p.title) + " <span>[" + p.id.toUpperCase() + "]</span></div><div>" + md(p.solution) + '</div><div style="font-size:11.8px;color:#333;"><strong>易错提示：</strong>' + mm(p.pitfall) + "</div></div>";
+    });
+    body += "</div>";
+    return body;
+  }
+
+  function renderStandardExamFragment(DATA, paperIds, isAnswer) {
+    const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
+    let out = "";
+    list.forEach(function (ex) {
+      out += isAnswer ? renderSingleStandardAnswerHtml(DATA, ex) : renderSingleStandardExamPages(DATA, ex);
+    });
+    return out;
+  }
+
   function buildStandardExamHtml(DATA, paperIds) {
     const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
     const title = list.length === 1 ? (list[0].title + " " + list[0].subtitle) : "同济版《高等数学（上册）》标准期末模拟试卷合集";
-    let body = '<div class="no-print"><span><strong>仿印刷黑白标准期末卷</strong> · ' + esc(title) + "（每套 2 页 A4，满分 100 分）</span><button type=\"button\" onclick=\"window.print()\">🖨 打印 / 另存为 PDF</button></div>";
-    list.forEach(function (ex) { body += renderSingleStandardExamPages(DATA, ex); });
+    let body = '<div class="no-print"><span><strong>仿印刷黑白标准期末卷</strong> · ' + esc(title) + "（每套 2 页 A4，满分 100 分）</span><div><button type=\"button\" onclick=\"history.length>1?history.back():window.close()\" style=\"margin-right:8px;\">← 返回</button><button type=\"button\" onclick=\"window.print()\">🖨 打印 / 另存为 PDF</button></div></div>";
+    body += renderStandardExamFragment(DATA, paperIds, false);
     return "<!DOCTYPE html>\n<html lang=\"zh-CN\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"/><title>" + esc(title) + "</title><style>\n" + STANDARD_EXAM_CSS + "\n</style></head><body>\n" + body + "\n</body></html>\n";
   }
 
   function buildStandardAnswerHtml(DATA, paperIds) {
-    const letters = ["A", "B", "C", "D"];
     const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
     const title = list.length === 1 ? (list[0].code + " · 参考答案与评分标准") : "同济版《高等数学（上册）》5套标准试卷参考答案与评分标准";
-    let body = '<div class="no-print"><span><strong>参考答案与评分标准</strong> · ' + esc(title) + '</span><button type="button" onclick="window.print()">🖨 打印 / 另存为 PDF</button></div>';
-    list.forEach(function (ex) {
-      body += '<div class="ans-wrap">';
-      body += '<div class="std-title-main" style="font-size:20px;">' + esc(ex.title) + "期末模拟试题（" + esc(ex.code) + "）</div>";
-      body += '<div class="std-title-sub" style="font-size:15px;">参考答案与评分标准</div>';
-      body += '<div class="std-sec-hd">一、单项选择题答案（每题 3 分，共 24 分）</div>';
-      body += '<table class="ans-tbl"><thead><tr><th>题号</th>';
-      for (let i = 1; i <= 8; i++) body += "<th>" + i + "</th>";
-      body += "</tr></thead><tbody><tr><td>答案</td>";
-      ex.mcqs.forEach(function (q) { body += "<td><strong>" + letters[q.answer] + "</strong></td>"; });
-      body += "</tr></tbody></table>";
-      ex.mcqs.forEach(function (q, i) {
-        body += '<div style="font-size:12px;margin:2px 0;">' + (i + 1) + ". （" + letters[q.answer] + "）" + mm(q.note) + "</div>";
-      });
-      body += '<div class="std-sec-hd">二、填空题答案（每题 3 分，共 18 分）</div>';
-      ex.blanks.forEach(function (b, i) {
-        body += '<div style="margin:4px 0;">' + (i + 9) + ". " + mm(b.answer) + "</div>";
-      });
-      body += '<div class="std-sec-hd">三、计算题解析（每题 6 分，共 48 分）</div>';
-      ex.computeQids.forEach(function (qid, i) {
-        const p = getProb(DATA, qid);
-        if (!p) return;
-        body += '<div class="ans-item"><div><strong>' + (i + 15) + ".</strong> " + mm(p.title) + " <span>[" + p.id.toUpperCase() + "]</span></div><div>" + md(p.solution) + '</div><div style="font-size:11.8px;color:#333;"><strong>易错提示：</strong>' + mm(p.pitfall) + "</div></div>";
-      });
-      body += '<div class="std-sec-hd">四、证明题解析（每题 5 分，共 10 分）</div>';
-      ex.proofQids.forEach(function (qid, i) {
-        const p = getProb(DATA, qid);
-        if (!p) return;
-        body += '<div class="ans-item"><div><strong>' + (i + 23) + ".</strong> " + mm(p.title) + " <span>[" + p.id.toUpperCase() + "]</span></div><div>" + md(p.solution) + '</div><div style="font-size:11.8px;color:#333;"><strong>易错提示：</strong>' + mm(p.pitfall) + "</div></div>";
-      });
-      body += "</div>";
-    });
+    let body = '<div class="no-print"><span><strong>参考答案与评分标准</strong> · ' + esc(title) + '</span><div><button type="button" onclick="history.length>1?history.back():window.close()" style="margin-right:8px;">← 返回</button><button type="button" onclick="window.print()">🖨 打印 / 另存为 PDF</button></div></div>';
+    body += renderStandardExamFragment(DATA, paperIds, true);
     return "<!DOCTYPE html>\n<html lang=\"zh-CN\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"/><title>" + esc(title) + "</title><style>\n" + STANDARD_EXAM_CSS + "\n</style></head><body>\n" + body + "\n</body></html>\n";
   }
 
@@ -1396,18 +1449,6 @@
       syncBadge();
     });
 
-    function openPrintOrDownload(docHtml, fallbackName) {
-      const win = window.open("", "_blank");
-      if (win && win.document) {
-        win.document.open(); win.document.write(docHtml); win.document.close();
-        setTimeout(function () { try { win.focus(); win.print(); } catch (e) {} }, 260);
-        status.textContent = "✅ 已打开仿印刷 A4 打印窗口，选择「另存为 PDF」即可！";
-      } else {
-        downloadBlob(docHtml, fallbackName, "text/html;charset=utf-8");
-        status.textContent = "⚠ 弹窗被拦截，已自动下载 HTML 排版卷，双击打开后 Ctrl+P 即可存 PDF。";
-      }
-    }
-
     modal.querySelector("#stdGenPng").addEventListener("click", function () {
       const ids = Array.from(selected);
       if (!ids.length) { status.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
@@ -1435,12 +1476,16 @@
     modal.querySelector("#stdPrintExam").addEventListener("click", function () {
       const ids = Array.from(selected);
       if (!ids.length) { status.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
-      openPrintOrDownload(buildStandardExamHtml(DATA, ids), "高数上_标准期末试卷_" + ids.join("+") + ".html");
+      const spec = ids.length === 1 ? ids[0] : "ALL";
+      closeModal();
+      location.hash = "#/print/" + spec;
     });
     modal.querySelector("#stdPrintAns").addEventListener("click", function () {
       const ids = Array.from(selected);
       if (!ids.length) { status.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
-      openPrintOrDownload(buildStandardAnswerHtml(DATA, ids), "高数上_标准期末试卷_" + ids.join("+") + "_参考答案.html");
+      const spec = ids.length === 1 ? ids[0] : "ALL";
+      closeModal();
+      location.hash = "#/print/" + spec + "/ans";
     });
     modal.querySelector("#stdDlDoc").addEventListener("click", function () {
       const ids = Array.from(selected);
@@ -1482,12 +1527,14 @@
     buildWordHtml: buildWordHtml,
     buildMarkdown: buildMarkdown,
     openModal: openModal,
+    renderStandardExamFragment: renderStandardExamFragment,
     buildStandardExamHtml: buildStandardExamHtml,
     buildStandardAnswerHtml: buildStandardAnswerHtml,
     buildStandardExamWordHtml: buildStandardExamWordHtml,
     buildStandardExamMarkdown: buildStandardExamMarkdown,
     renderStandardExamPngPages: renderStandardExamPngPages,
     openStandardModal: openStandardModal,
+    closePrintOverlay: closePrintOverlay,
     closeModal: closeModal,
   };
 })(window);

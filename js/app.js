@@ -28,6 +28,7 @@
     proof: "证明 20%",
   };
 
+  let lastNonPrintHash = "#/";
   let activeCleanups = [];
   function registerCleanup(fn) { activeCleanups.push(fn); }
   function runCleanups() {
@@ -35,8 +36,10 @@
       const fn = activeCleanups.pop();
       try { fn(); } catch (e) {}
     }
+    document.body.classList.remove("print-exam-mode", "print-overlay-mode");
     if (PAD && typeof PAD.closeFullscreen === "function") PAD.closeFullscreen();
     if (EXPORTER && typeof EXPORTER.closeModal === "function") EXPORTER.closeModal();
+    if (EXPORTER && typeof EXPORTER.closePrintOverlay === "function") EXPORTER.closePrintOverlay();
   }
 
   let toastTimer = null;
@@ -307,7 +310,7 @@
     html += '    <div class="small muted">' + DATA.problems.length + " 道经典母题 · 10 套精华与模拟卷 (S1–S5 + A–E) · 全题目超大/全屏草稿板 · 推演工坊 (" + ws.total + " 关) · " + DATA.formulas.length + " 公式</div></div>";
     html += "  </div>";
     html += '  <div class="row">';
-    html += '    <a class="btn primary" href="#/mock">🏛️ 5套100分标准印刷卷</a>';
+    html += '    <a class="btn primary" id="homePrintPrimary" href="#/print/P1">🖨️ 两页标准打印卷（5套·100分）</a>';
     html += '    <a class="btn gold" href="#/bank">📚 ' + DATA.problems.length + ' 道母题精练</a>';
     html += '    <a class="btn" href="#/formulas">📐 公式全集</a>';
     html += '    <a class="btn" href="#/workshop">⚡ 推演工坊</a>';
@@ -315,10 +318,24 @@
     html += "  </div>";
     html += "</section>";
 
+    const stdExamsHome = DATA.standardExams || [];
+    if (stdExamsHome.length) {
+      html += '<section class="card stack" style="border:2px solid var(--accent);">';
+      html += '  <div class="card-title"><span>🏛️ 两页标准期末打印卷（最高优先级 · 100分 · 24题 · 仿印刷 2 页 A4）</span><a class="btn sm primary" href="#/print/ALL">📦 全部5套(120题)</a></div>';
+      html += '  <div class="small muted">手机/电脑均在应用内直接预览与打印，顶部固定「← 返回」键一键退回，绝不卡死在空白打印页。</div>';
+      html += '  <div class="row">';
+      stdExamsHome.forEach(function (ex) {
+        html += '<a class="btn sm gold" href="#/print/' + ex.id + '">🖨️ ' + esc(ex.code) + "</a>";
+      });
+      html += '    <a class="btn sm" href="#/print/P1/ans">✅ 第1套答案</a>';
+      html += "  </div>";
+      html += "</section>";
+    }
+
     const essenceSheets = DATA.mockSheets.filter(function (s) { return s.group === "essence"; });
     if (essenceSheets.length) {
       html += '<section class="card stack">';
-      html += '  <div class="card-title"><span>🔥 5 套精华与重点综合套卷（50 道不重样跨章母题精选）</span><div class="row"><button type="button" class="btn sm gold" id="homeExportEssence">📤 导出5套精华合集(图/文档)</button><a class="small" href="#/mock">全部 10 套套卷 →</a></div></div>';
+      html += '  <div class="card-title"><span>🔥 5 套精华与重点综合套卷（50 道不重样跨章母题精选）</span><a class="small" href="#/mock">全部套卷 →</a></div>';
       html += '  <div class="grid-2">';
       essenceSheets.forEach(function (sh) {
         const cnt = sh.items.length + (sh.bonus ? 1 : 0);
@@ -388,8 +405,6 @@
     html += "</section>";
 
     VIEW.innerHTML = html;
-    const hee = document.getElementById("homeExportEssence");
-    if (hee && EXPORTER) hee.addEventListener("click", function () { EXPORTER.openModal(DATA, "ESSENCE_ALL"); });
     VIEW.querySelectorAll("[data-home-paper]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         startMockSession(btn.getAttribute("data-home-paper"), "self", "paper", true);
@@ -1208,7 +1223,7 @@
       html += '    <button class="btn" id="mRand">🎲 全库随机组卷 (8题)</button>';
       html += '    <button class="btn warn" id="mWrong">❗ 错题专项重考</button>';
       html += "  </div>";
-      html += '  <button type="button" class="btn primary block" id="mExportBundle">📦 合并导出照片 / 文档（多套聚集在一起：PNG / PDF / Word / MD）</button>';
+      html += '  <button type="button" class="btn sm" id="mExportBundle">专题卡片版合并导出（次选：PNG / PDF / Word / MD）</button>';
       html += "</section>";
 
       const stdExams = DATA.standardExams || [];
@@ -1259,29 +1274,15 @@
         return r ? r.value : "self";
       }
       const msea = document.getElementById("mStdExportAll");
-      if (msea && EXPORTER) msea.addEventListener("click", function () { EXPORTER.openStandardModal(DATA, "ALL"); });
+      if (msea) msea.addEventListener("click", function () { location.hash = "#/print/ALL"; });
       VIEW.querySelectorAll("[data-std-export]").forEach(function (b) {
         b.addEventListener("click", function () { if (EXPORTER) EXPORTER.openStandardModal(DATA, b.getAttribute("data-std-export")); });
       });
       VIEW.querySelectorAll("[data-std-print]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          if (!EXPORTER) return;
-          const id = b.getAttribute("data-std-print");
-          const htmlDoc = EXPORTER.buildStandardExamHtml(DATA, [id]);
-          const win = window.open("", "_blank");
-          if (win && win.document) { win.document.open(); win.document.write(htmlDoc); win.document.close(); setTimeout(function () { try { win.focus(); win.print(); } catch (e) {} }, 260); }
-          else EXPORTER.openStandardModal(DATA, id);
-        });
+        b.addEventListener("click", function () { location.hash = "#/print/" + b.getAttribute("data-std-print"); });
       });
       VIEW.querySelectorAll("[data-std-ans]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          if (!EXPORTER) return;
-          const id = b.getAttribute("data-std-ans");
-          const htmlDoc = EXPORTER.buildStandardAnswerHtml(DATA, [id]);
-          const win = window.open("", "_blank");
-          if (win && win.document) { win.document.open(); win.document.write(htmlDoc); win.document.close(); setTimeout(function () { try { win.focus(); } catch (e) {} }, 260); }
-          else EXPORTER.openStandardModal(DATA, id);
-        });
+        b.addEventListener("click", function () { location.hash = "#/print/" + b.getAttribute("data-std-ans") + "/ans"; });
       });
       VIEW.querySelectorAll("[data-sheet]").forEach(function (b) { b.addEventListener("click", function () { startMockSession(b.getAttribute("data-sheet"), chosenMode(), "run"); }); });
       VIEW.querySelectorAll("[data-sheet-paper]").forEach(function (b) { b.addEventListener("click", function () { startMockSession(b.getAttribute("data-sheet-paper"), chosenMode(), "paper"); }); });
@@ -1583,7 +1584,7 @@
     html += '<section class="card stack"><div class="card-title"><span>JSON 完整备份与说明书</span></div>';
     html += '<div class="row"><button class="btn" id="setExpFile">导出 JSON</button><label class="btn" style="cursor:pointer;">导入 JSON<input type="file" id="setImpFile" accept=".json" style="display:none;"/></label><button class="btn bad" id="setReset">重置全部高数进度</button></div>';
     html += '<details><summary>📖 展开内置《使用说明书》</summary><div class="md-content" style="margin-top:8px;">' + md(DATA.manualMd) + "</div></details>";
-    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.5</div>";
+    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.6</div>";
     html += "</section>";
 
     VIEW.innerHTML = html;
@@ -1629,13 +1630,119 @@
     if (document.getElementById("bootFallback")) showBootError((e && e.message) || "Script error");
   });
 
+  // ==========================================================
+  // VIEW 12: IN-APP 2-PAGE STANDARD PRINT VIEW (#/print/:spec[/ans])
+  // ==========================================================
+  function renderPrintView(specRaw, isAnswer) {
+    setActiveNav("print");
+    document.body.classList.add("print-exam-mode");
+    const exams = DATA.standardExams || [];
+    const upper = String(specRaw || "P1").toUpperCase();
+    const isAll = upper === "ALL";
+    const matched = isAll ? null : (exams.find(function (e) { return e.id === upper; }) || exams[0]);
+    const spec = isAll ? "ALL" : (matched ? matched.id : "P1");
+    const paperIds = isAll ? exams.map(function (e) { return e.id; }) : [spec];
+    const label = isAll ? "全部 5 套（120 题）" : (matched ? matched.code + " · " + matched.shortTitle : spec);
+
+    let html = '<section class="print-toolbar">';
+    html += '  <div class="print-toolbar-row">';
+    html += '    <button type="button" class="btn primary sm" id="printBackBtn">← 返回</button>';
+    html += '    <select id="printPaperSel" aria-label="选择套卷" style="flex:1 1 130px;min-width:120px;">';
+    exams.forEach(function (ex) {
+      html += '<option value="' + ex.id + '"' + (!isAll && spec === ex.id ? " selected" : "") + ">" + esc(ex.code) + " · " + esc(ex.shortTitle) + "</option>";
+    });
+    html += '      <option value="ALL"' + (isAll ? " selected" : "") + ">全部 5 套合集 (120 题)</option>";
+    html += "    </select>";
+    html += '    <button type="button" class="btn sm' + (!isAnswer ? " gold" : "") + '" id="printModeExam">试题卷</button>';
+    html += '    <button type="button" class="btn sm' + (isAnswer ? " gold" : "") + '" id="printModeAns">参考答案</button>';
+    html += "  </div>";
+    html += '  <div class="print-toolbar-row">';
+    html += '    <button type="button" class="btn primary sm" id="printDoPrint">🖨️ 打印 / 存 PDF</button>';
+    html += '    <button type="button" class="btn gold sm" id="printGenPng">🖼️ 生成 2 页照片 (PNG)</button>';
+    html += '    <button type="button" class="btn sm" id="printDlDoc">📘 Word (.doc)</button>';
+    html += '    <button type="button" class="btn sm" id="printDlHtml">🌐 独立 HTML</button>';
+    html += '    <span class="small muted" id="printStatus">' + esc(label) + (isAnswer ? " · 答案" : " · 2页A4") + "</span>";
+    html += "  </div>";
+    html += "</section>";
+    html += '<div id="printPngBox" class="print-inline-png"></div>';
+    html += '<div class="print-sheet-stage">' + (EXPORTER ? EXPORTER.renderStandardExamFragment(DATA, paperIds, isAnswer) : "") + "</div>";
+
+    VIEW.innerHTML = html;
+
+    document.getElementById("printBackBtn").addEventListener("click", function () {
+      location.hash = lastNonPrintHash && lastNonPrintHash !== location.hash ? lastNonPrintHash : "#/mock";
+    });
+    document.getElementById("printPaperSel").addEventListener("change", function (e) {
+      location.hash = "#/print/" + e.target.value + (isAnswer ? "/ans" : "");
+    });
+    document.getElementById("printModeExam").addEventListener("click", function () {
+      location.hash = "#/print/" + spec;
+    });
+    document.getElementById("printModeAns").addEventListener("click", function () {
+      location.hash = "#/print/" + spec + "/ans";
+    });
+    document.getElementById("printDoPrint").addEventListener("click", function () {
+      try { window.print(); } catch (e) { showToast("当前环境不支持直接打印，请使用导出 PNG / HTML"); }
+    });
+    document.getElementById("printGenPng").addEventListener("click", function () {
+      if (!EXPORTER) return;
+      const st = document.getElementById("printStatus");
+      const box = document.getElementById("printPngBox");
+      st.textContent = "正在生成仿印刷照片…";
+      setTimeout(function () {
+        const imgs = [];
+        paperIds.forEach(function (id) {
+          EXPORTER.renderStandardExamPngPages(DATA, id).forEach(function (im) { imgs.push(im); });
+        });
+        st.textContent = "✅ 已生成 " + imgs.length + " 张照片（手机长按图片保存相册）";
+        let ph = '<div class="card stack"><div class="row-between"><strong class="small">🖼️ 仿印刷高清试卷照片（共 ' + imgs.length + ' 张）</strong><button type="button" class="btn sm" id="printPngClose">收起照片</button></div>';
+        imgs.forEach(function (im, i) {
+          ph += '<div class="export-png-card"><div class="row-between small"><strong>' + esc(im.filename) + '</strong><span>' + im.width + "×" + im.height + 'px</span><button type="button" class="btn sm primary" data-pinpng="' + i + '">下载</button></div><img src="' + im.dataUrl + '" alt="' + esc(im.filename) + '"/></div>';
+        });
+        ph += "</div>";
+        box.innerHTML = ph;
+        document.getElementById("printPngClose").addEventListener("click", function () { box.innerHTML = ""; });
+        box.querySelectorAll("[data-pinpng]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            const im = imgs[Number(b.getAttribute("data-pinpng"))];
+            if (!im) return;
+            const a = document.createElement("a"); a.href = im.dataUrl; a.download = im.filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          });
+        });
+      }, 20);
+    });
+    document.getElementById("printDlDoc").addEventListener("click", function () {
+      if (!EXPORTER) return;
+      const content = EXPORTER.buildStandardExamWordHtml(DATA, paperIds, isAnswer);
+      const blob = new Blob([content], { type: "application/msword;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "高数上_标准期末试卷_" + spec + (isAnswer ? "_参考答案" : "") + ".doc";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      showToast("已导出 Word 文档");
+    });
+    document.getElementById("printDlHtml").addEventListener("click", function () {
+      if (!EXPORTER) return;
+      const content = isAnswer ? EXPORTER.buildStandardAnswerHtml(DATA, paperIds) : EXPORTER.buildStandardExamHtml(DATA, paperIds);
+      const blob = new Blob([content], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "高数上_标准期末试卷_" + spec + (isAnswer ? "_参考答案" : "") + ".html";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      showToast("已下载独立 HTML 排版卷");
+    });
+  }
+
   function route() {
     try {
       runCleanups();
       const raw = (location.hash || "#/").replace(/^#/, "");
       const parts = raw.split("/").filter(Boolean);
       const head = parts[0] || "";
+      if (head !== "print") lastNonPrintHash = location.hash || "#/";
       if (!head) return renderHome();
+      if (head === "print") return renderPrintView(parts[1] || "P1", parts[2] === "ans");
       if (head === "chapter" && parts[1]) return renderChapter(parts[1]);
       if (head === "formulas") return renderFormulas();
       if (head === "methods") return renderMethods();

@@ -12,7 +12,7 @@
   <link rel="manifest" href="/calculus-tongji-up/manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="180x180" href="/calculus-tongji-up/icons/calc-icon-180-v1.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/calculus-tongji-up/icons/calc-icon-180-v1.png" />
-  <link rel="stylesheet" href="css/app.css?v=2.3" />
+  <link rel="stylesheet" href="css/app.css?v=2.3.1" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -25,6 +25,7 @@
         </span>
       </a>
       <div class="topbar-actions">
+        <a id="topbarPrintBtn" class="icon-btn" href="#/print/P1" title="两页标准期末卷打印/导出" aria-label="打印标准卷">🖨️</a>
         <button id="themeToggle" class="icon-btn" type="button" title="切换深色/浅色主题" aria-label="切换主题">◐</button>
         <a class="icon-btn" href="#/settings" title="设置与进度同步" aria-label="设置">⚙</a>
       </div>
@@ -32,6 +33,7 @@
 
     <nav class="main-nav" aria-label="主导航">
       <a href="#/" data-route="home">首页</a>
+      <a href="#/print/P1" data-route="print">打印卷</a>
       <a href="#/formulas" data-route="formulas">公式全集</a>
       <a href="#/methods" data-route="methods">破题树</a>
       <a href="#/workshop" data-route="workshop">推演工坊</a>
@@ -57,14 +59,14 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="data/calc_data.js?v=2.3"></script>
+  <script src="data/calc_data.js?v=2.3.1"></script>
   <script src="js/math.js"></script>
   <script src="js/md.js"></script>
   <script src="js/store.js"></script>
-  <script src="js/scratchpad.js?v=2.3"></script>
-  <script src="js/exporter.js?v=2.3"></script>
-  <script src="js/workshop.js?v=2.3"></script>
+  <script src="js/scratchpad.js?v=2.3.1"></script>
+  <script src="js/exporter.js?v=2.3.1"></script>
+  <script src="js/workshop.js?v=2.3.1"></script>
   <script src="js/lab.js"></script>
-  <script src="js/app.js?v=2.3"></script>
+  <script src="js/app.js?v=2.3.1"></script>
 </body>
 </html>
