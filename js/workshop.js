@@ -216,13 +216,18 @@
       }
     });
     h += "  </div>";
+    const relQ = DATA.problems.find(function (p) { return p.id === item.relQid; });
     h += '  <div class="row"><a class="btn sm gold" href="#/q/' + item.relQid + '">精练对应母题 ' + item.relQid.toUpperCase() + " →</a></div>";
+    if (picked !== null && relQ) {
+      h += global.CALC_MD.dualSolHtml("ws:fm:" + item.id, relQ.simpleSolution || relQ.solution, relQ.detailedSolution || relQ.solution, { initialMode: "none", compact: true, label: "对应母题双模题解" });
+    }
     h += "</div>";
 
     h += '<div class="card">' + global.CALC_PAD.inlineHtml("fm:" + item.id, { open: true, title: "随题大草稿板（验证第一步变形）" }) + "</div>";
 
     host.innerHTML = h;
     global.CALC_PAD.bind(host, function () { return mm(item.prompt); });
+    global.CALC_MD.bindDualSol(host);
 
     host.querySelector("#wsFmCh").addEventListener("change", function (e) { wsState.fmChapter = e.target.value; wsState.fmIdx = 0; wsState.fmPicked = null; renderFirstMove(host, DATA, STORE); });
     host.querySelector("#wsFmTodo").addEventListener("change", function (e) { wsState.fmTodoOnly = e.target.checked; wsState.fmIdx = 0; wsState.fmPicked = null; renderFirstMove(host, DATA, STORE); });
@@ -274,8 +279,12 @@
       if (picked !== null) {
         const hit = picked === item.bugLine;
         h += '<div class="' + (hit ? "hint-box" : "pitfall-box") + ' small"><strong>' + (hit ? "🎯 精准排雷！错就在第 " + (item.bugLine + 1) + " 步：" : "差一点！真正出错的是第 " + (item.bugLine + 1) + " 步：") + "</strong>" + mm(item.flawReason) + "</div>";
+        const relQ = DATA.problems.find(function (p) { return p.id === item.relQid; });
         h += '<div class="sol-box small"><strong>✅ 正确解法修正：</strong>' + mm(item.correctFix) + "</div>";
         h += '  <div class="row"><a class="btn sm gold" href="#/q/' + item.relQid + '">前往对应母题 ' + item.relQid.toUpperCase() + " 深度巩固 →</a></div>";
+        if (relQ) {
+          h += global.CALC_MD.dualSolHtml("ws:cf:" + item.id, relQ.simpleSolution || relQ.solution, relQ.detailedSolution || relQ.solution, { initialMode: "none", compact: true, label: "对应母题双模题解" });
+        }
       }
       h += "</div>";
 
@@ -284,6 +293,7 @@
 
     host.innerHTML = h;
     if (item) global.CALC_PAD.bind(host, function () { return mm(item.stem); });
+    global.CALC_MD.bindDualSol(host);
     host.querySelector("#wsCfCh").addEventListener("change", function (e) { wsState.cfChapter = e.target.value; wsState.cfIdx = 0; wsState.cfPicked = null; renderClinic(host, DATA, STORE); });
     const pv = host.querySelector("#wsCfPrev"); if (pv) pv.addEventListener("click", function () { wsState.cfIdx = (wsState.cfIdx - 1 + items.length) % items.length; wsState.cfPicked = null; renderClinic(host, DATA, STORE); });
     const nx = host.querySelector("#wsCfNext"); if (nx) nx.addEventListener("click", function () { wsState.cfIdx = (wsState.cfIdx + 1) % items.length; wsState.cfPicked = null; renderClinic(host, DATA, STORE); });

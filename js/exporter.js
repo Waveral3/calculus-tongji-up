@@ -323,8 +323,14 @@
         body += '  <div class="prob-head"><div><span class="prob-num' + (entry.isBonus ? " bonus" : "") + '">' + (entry.isBonus ? "压轴加试 · " : "") + "第 " + entry.num + ' 题</span><span class="prob-title">' + esc(p.title) + '</span></div><div>' + (ch ? '<span class="prob-tag">Ch ' + ch.num + "</span>" : "") + '<span class="prob-tag">' + p.id.toUpperCase() + '</span><span class="prob-tag">' + esc(DIM_LABEL[p.dim] || p.dim) + '</span><span class="prob-tag">' + esc(p.difficulty) + "</span></div></div>";
         body += '  <div class="prob-stem">' + md(p.stem) + "</div>";
         if (incSol) {
+          const sStyle = o.solStyle || "both";
           body += '  <div class="sig-panel"><strong>题眼信号：</strong>' + mm(p.signal) + "</div>";
-          body += '  <div class="sol-panel"><strong>规范解答：</strong>' + md(p.solution) + "</div>";
+          if (sStyle === "simple" || sStyle === "both") {
+            body += '  <div class="sol-panel"><strong>⚡ 简明题解：</strong>' + md(p.simpleSolution || p.solution) + "</div>";
+          }
+          if (sStyle === "detailed" || sStyle === "both") {
+            body += '  <div class="sol-panel" style="background:#f6f3fc;border-left-color:#6d28d9;"><strong>✨ 详细精讲：</strong>' + md(p.detailedSolution || p.solution) + "</div>";
+          }
           body += '  <div class="pit-panel"><strong>易错陷阱：</strong>' + mm(p.pitfall) + "</div>";
         } else {
           body += '  <div class="answer-space">作答 / 演算区</div>';
@@ -359,8 +365,14 @@
         h += "<p><strong>【" + (entry.isBonus ? "压轴加试 · " : "") + "第 " + entry.num + " 题】 " + esc(p.title) + "</strong> <span class=\"meta\">[" + p.id.toUpperCase() + (ch ? " · Ch " + ch.num : "") + " · " + esc(p.difficulty) + "]</span></p>";
         h += "<p>" + esc(texToReadable(p.stem)).replace(/\n/g, "<br/>") + "</p>";
         if (incSol) {
+          const sStyle = o.solStyle || "both";
           h += '<p class="meta"><strong>题眼：</strong>' + esc(texToReadable(p.signal)) + "</p>";
-          h += '<div class="sol"><strong>规范解答：</strong><br/>' + esc(texToReadable(p.solution)).replace(/\n/g, "<br/>") + "</div>";
+          if (sStyle === "simple" || sStyle === "both") {
+            h += '<div class="sol"><strong>⚡ 简明题解：</strong><br/>' + esc(texToReadable(p.simpleSolution || p.solution)).replace(/\n/g, "<br/>") + "</div>";
+          }
+          if (sStyle === "detailed" || sStyle === "both") {
+            h += '<div class="sol" style="background:#f6f3fc;border-left-color:#6d28d9;"><strong>✨ 详细精讲：</strong><br/>' + esc(texToReadable(p.detailedSolution || p.solution)).replace(/\n/g, "<br/>") + "</div>";
+          }
           h += '<div class="pit"><strong>易错陷阱：</strong>' + esc(texToReadable(p.pitfall)) + "</div>";
         } else {
           h += '<p class="space">（演算 / 作答区）</p>';
@@ -395,11 +407,20 @@
         lines.push(p.stem);
         lines.push("");
         if (incSol) {
+          const sStyle = o.solStyle || "both";
           lines.push("- **题眼信号**：" + p.signal);
-          lines.push("- **规范解答**：");
-          lines.push("");
-          lines.push(p.solution);
-          lines.push("");
+          if (sStyle === "simple" || sStyle === "both") {
+            lines.push("- **⚡ 简明题解**：");
+            lines.push("");
+            lines.push(p.simpleSolution || p.solution);
+            lines.push("");
+          }
+          if (sStyle === "detailed" || sStyle === "both") {
+            lines.push("- **✨ 详细精讲**：");
+            lines.push("");
+            lines.push(p.detailedSolution || p.solution);
+            lines.push("");
+          }
           lines.push("- **易错陷阱**：" + p.pitfall);
         } else {
           lines.push("---");
@@ -477,8 +498,14 @@
         let solLines = [];
         let pitLines = [];
         if (incSol) {
+          const sStyle = o.solStyle || "both";
           pctx.font = "400 19px " + FONT_MATH;
-          solLines = wrapTextLines(pctx, "【解】" + texToReadable(p.solution), INNER_W - 60);
+          const solTxt = sStyle === "simple"
+            ? "【简明解】" + texToReadable(p.simpleSolution || p.solution)
+            : sStyle === "detailed"
+              ? "【详细精讲】" + texToReadable(p.detailedSolution || p.solution)
+              : "【简明解】" + texToReadable(p.simpleSolution || p.solution) + "\n【详细精讲】" + texToReadable(p.detailedSolution || p.solution);
+          solLines = wrapTextLines(pctx, solTxt, INNER_W - 60);
           pitLines = wrapTextLines(pctx, "【避坑】" + texToReadable(p.pitfall), INNER_W - 60);
         }
         const blankH = incSol ? (solLines.length * 27 + pitLines.length * 26 + 44) : 112;
@@ -762,7 +789,8 @@
 
     html += '<div class="row">';
     html += '  <label class="toggle-label"><input type="radio" name="expMode" value="blank" checked/> 纯题目空白刷题卷</label>';
-    html += '  <label class="toggle-label"><input type="radio" name="expMode" value="sol"/> 完整含解答卷（含题眼·步骤·避坑）</label>';
+    html += '  <label class="toggle-label"><input type="radio" name="expMode" value="sol"/> 完整含解答卷</label>';
+    html += '  <select id="expSolStyle" aria-label="解答详略" style="font-size:12px;padding:3px 6px;"><option value="both" selected>简+详双版</option><option value="simple">仅简明解</option><option value="detailed">仅详细精讲</option></select>';
     if (!isCustom) html += '  <label class="toggle-label"><input type="checkbox" id="expDedupe" checked/> 多套合并自动去重</label>';
     html += "</div>";
 
@@ -788,8 +816,10 @@
     function getOpts() {
       const modeEl = modal.querySelector('input[name="expMode"]:checked');
       const dedupeEl = modal.querySelector("#expDedupe");
+      const styleEl = modal.querySelector("#expSolStyle");
       return {
         includeSolutions: Boolean(modeEl && modeEl.value === "sol"),
+        solStyle: styleEl ? styleEl.value : "both",
         dedupe: Boolean(dedupeEl && dedupeEl.checked),
       };
     }
@@ -997,6 +1027,13 @@
     ".ans-tbl { width: 100%; border-collapse: collapse; margin: 6px 0 12px; text-align: center; font-size: 12.5px; }",
     ".ans-tbl th, .ans-tbl td { border: 1px solid #222; padding: 4px 6px; }",
     ".ans-item { margin: 8px 0; padding-bottom: 7px; border-bottom: 1px dashed #ccc; break-inside: avoid; }",
+    ".ans-dsol-block { margin: 5px 0; padding: 6px 9px; border-radius: 3px; font-size: 12.2px; line-height: 1.52; }",
+    ".ans-dsol-block.simple { background: #f3faf5; border-left: 3px solid #15803d; }",
+    ".ans-dsol-block.detailed { background: #f6f3fc; border-left: 3px solid #6d28d9; }",
+    ".ans-dsol-tag { font-family: 'SimHei', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-weight: 700; font-size: 11.2px; display: inline-block; margin-right: 5px; }",
+    ".ans-dsol-block.simple .ans-dsol-tag { color: #15803d; }",
+    ".ans-dsol-block.detailed .ans-dsol-tag { color: #5b21b6; }",
+    ".ans-dsol-block p { margin: 2px 0; } .ans-dsol-block ol, .ans-dsol-block ul { margin: 2px 0; padding-left: 18px; }",
     "p { margin: 3px 0; }",
     "@media print { body { background: #fff !important; } .no-print { display: none !important; } .exam-page { width: auto; height: 272mm; margin: 0; padding: 0; background: #fff !important; box-shadow: none !important; } .ans-wrap { margin: 0; padding: 0; box-shadow: none; max-width: 100%; } }",
   ].join("\n");
@@ -1067,11 +1104,29 @@
     return p1 + p2;
   }
 
-  function renderSingleStandardAnswerHtml(DATA, ex) {
+  function normalizeAnsStyle(opts) {
+    const s = opts && opts.ansStyle;
+    return (s === "simple" || s === "detailed" || s === "both") ? s : "both";
+  }
+
+  function renderDualBlocksHtml(simpleMd, detailedMd, style) {
+    let h = "";
+    if (style === "simple" || style === "both") {
+      h += '<div class="ans-dsol-block simple"><span class="ans-dsol-tag">⚡ 简明题解</span>' + md(simpleMd || "") + "</div>";
+    }
+    if (style === "detailed" || style === "both") {
+      h += '<div class="ans-dsol-block detailed"><span class="ans-dsol-tag">✨ 详细精讲</span>' + md(detailedMd || "") + "</div>";
+    }
+    return h;
+  }
+
+  function renderSingleStandardAnswerHtml(DATA, ex, opts) {
+    const style = normalizeAnsStyle(opts);
+    const styleLabel = style === "simple" ? "简明答案版" : style === "detailed" ? "详细精讲版" : "简+详双版";
     const letters = ["A", "B", "C", "D"];
     let body = '<div class="ans-wrap">';
     body += '<div class="std-title-main" style="font-size:20px;">' + esc(ex.title) + "期末模拟试题（" + esc(ex.code) + "）</div>";
-    body += '<div class="std-title-sub" style="font-size:15px;">参考答案与评分标准</div>';
+    body += '<div class="std-title-sub" style="font-size:15px;">参考答案与评分标准（' + styleLabel + "）</div>";
     body += '<div class="std-sec-hd">一、单项选择题答案（每题 3 分，共 24 分）</div>';
     body += '<table class="ans-tbl"><thead><tr><th>题号</th>';
     for (let i = 1; i <= 8; i++) body += "<th>" + i + "</th>";
@@ -1079,33 +1134,41 @@
     ex.mcqs.forEach(function (q) { body += "<td><strong>" + letters[q.answer] + "</strong></td>"; });
     body += "</tr></tbody></table>";
     ex.mcqs.forEach(function (q, i) {
-      body += '<div style="font-size:12px;margin:2px 0;">' + (i + 1) + ". （" + letters[q.answer] + "）" + mm(q.note) + "</div>";
+      body += '<div class="ans-item"><div><strong>' + (i + 1) + ". （" + letters[q.answer] + "）</strong>" + mm(q.stem) + "</div>";
+      body += renderDualBlocksHtml(q.simpleSolution || q.note, q.detailedSolution || q.note, style);
+      body += "</div>";
     });
     body += '<div class="std-sec-hd">二、填空题答案（每题 3 分，共 18 分）</div>';
     ex.blanks.forEach(function (b, i) {
-      body += '<div style="margin:4px 0;">' + (i + 9) + ". " + mm(b.answer) + "</div>";
+      body += '<div class="ans-item"><div><strong>' + (i + 9) + ".</strong> 答案：" + mm(b.answer) + "</div>";
+      body += renderDualBlocksHtml(b.simpleSolution || b.answer, b.detailedSolution || b.answer, style);
+      body += "</div>";
     });
     body += '<div class="std-sec-hd">三、计算题解析（每题 6 分，共 48 分）</div>';
     ex.computeQids.forEach(function (qid, i) {
       const p = getProb(DATA, qid);
       if (!p) return;
-      body += '<div class="ans-item"><div><strong>' + (i + 15) + ".</strong> " + mm(p.title) + " <span>[" + p.id.toUpperCase() + "]</span></div><div>" + md(p.solution) + '</div><div style="font-size:11.8px;color:#333;"><strong>易错提示：</strong>' + mm(p.pitfall) + "</div></div>";
+      body += '<div class="ans-item"><div><strong>' + (i + 15) + ".</strong> " + mm(p.title) + " <span>[" + p.id.toUpperCase() + "]</span></div>";
+      body += renderDualBlocksHtml(p.simpleSolution || p.solution, p.detailedSolution || p.solution, style);
+      body += '<div style="font-size:11.8px;color:#333;"><strong>易错提示：</strong>' + mm(p.pitfall) + "</div></div>";
     });
     body += '<div class="std-sec-hd">四、证明题解析（每题 5 分，共 10 分）</div>';
     ex.proofQids.forEach(function (qid, i) {
       const p = getProb(DATA, qid);
       if (!p) return;
-      body += '<div class="ans-item"><div><strong>' + (i + 23) + ".</strong> " + mm(p.title) + " <span>[" + p.id.toUpperCase() + "]</span></div><div>" + md(p.solution) + '</div><div style="font-size:11.8px;color:#333;"><strong>易错提示：</strong>' + mm(p.pitfall) + "</div></div>";
+      body += '<div class="ans-item"><div><strong>' + (i + 23) + ".</strong> " + mm(p.title) + " <span>[" + p.id.toUpperCase() + "]</span></div>";
+      body += renderDualBlocksHtml(p.simpleSolution || p.solution, p.detailedSolution || p.solution, style);
+      body += '<div style="font-size:11.8px;color:#333;"><strong>易错提示：</strong>' + mm(p.pitfall) + "</div></div>";
     });
     body += "</div>";
     return body;
   }
 
-  function renderStandardExamFragment(DATA, paperIds, isAnswer) {
+  function renderStandardExamFragment(DATA, paperIds, isAnswer, opts) {
     const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
     let out = "";
     list.forEach(function (ex) {
-      out += isAnswer ? renderSingleStandardAnswerHtml(DATA, ex) : renderSingleStandardExamPages(DATA, ex);
+      out += isAnswer ? renderSingleStandardAnswerHtml(DATA, ex, opts) : renderSingleStandardExamPages(DATA, ex);
     });
     return out;
   }
@@ -1118,20 +1181,27 @@
     return "<!DOCTYPE html>\n<html lang=\"zh-CN\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"/><title>" + esc(title) + "</title><style>\n" + STANDARD_EXAM_CSS + "\n</style></head><body>\n" + body + "\n</body></html>\n";
   }
 
-  function buildStandardAnswerHtml(DATA, paperIds) {
+  function buildStandardAnswerHtml(DATA, paperIds, opts) {
     const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
     const title = list.length === 1 ? (list[0].code + " · 参考答案与评分标准") : "同济版《高等数学（上册）》5套标准试卷参考答案与评分标准";
     let body = '<div class="no-print"><span><strong>参考答案与评分标准</strong> · ' + esc(title) + '</span><div><button type="button" onclick="history.length>1?history.back():window.close()" style="margin-right:8px;">← 返回</button><button type="button" onclick="window.print()">🖨 打印 / 另存为 PDF</button></div></div>';
-    body += renderStandardExamFragment(DATA, paperIds, true);
+    body += renderStandardExamFragment(DATA, paperIds, true, opts);
     return "<!DOCTYPE html>\n<html lang=\"zh-CN\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"/><title>" + esc(title) + "</title><style>\n" + STANDARD_EXAM_CSS + "\n</style></head><body>\n" + body + "\n</body></html>\n";
   }
 
-  function buildStandardExamWordHtml(DATA, paperIds, isAnswer) {
+  function buildStandardExamWordHtml(DATA, paperIds, isAnswer, opts) {
+    const style = normalizeAnsStyle(opts);
     const letters = ["A", "B", "C", "D"];
     const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
     const title = isAnswer ? "高数上_标准期末试卷_参考答案" : "高数上_标准期末试卷_试题卷";
     let h = '\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>' + esc(title) + "</title>";
-    h += "<style>body{font-family:'SimSun','Microsoft YaHei',serif;font-size:10.5pt;color:#111;line-height:1.5;}h1{font-family:'SimHei',sans-serif;font-size:16pt;text-align:center;margin:4pt 0;}h2{font-family:'SimHei',sans-serif;font-size:12pt;text-align:center;margin:2pt 0 8pt;}h3{font-family:'SimHei',sans-serif;font-size:11pt;margin:10pt 0 4pt;}table.g{width:100%;border-collapse:collapse;text-align:center;margin:6pt 0 10pt;}table.g th,table.g td{border:1pt solid #222;padding:3pt 5pt;}p{margin:3pt 0;}.br{page-break-before:always;}</style></head><body>";
+    h += "<style>body{font-family:'SimSun','Microsoft YaHei',serif;font-size:10.5pt;color:#111;line-height:1.5;}h1{font-family:'SimHei',sans-serif;font-size:16pt;text-align:center;margin:4pt 0;}h2{font-family:'SimHei',sans-serif;font-size:12pt;text-align:center;margin:2pt 0 8pt;}h3{font-family:'SimHei',sans-serif;font-size:11pt;margin:10pt 0 4pt;}table.g{width:100%;border-collapse:collapse;text-align:center;margin:6pt 0 10pt;}table.g th,table.g td{border:1pt solid #222;padding:3pt 5pt;}p{margin:3pt 0;}.br{page-break-before:always;}.ds-s{background:#f3faf5;border-left:2.5pt solid #15803d;padding:4pt 7pt;margin:3pt 0;}.ds-d{background:#f6f3fc;border-left:2.5pt solid #6d28d9;padding:4pt 7pt;margin:3pt 0;}</style></head><body>";
+    function wordDual(simpleMd, detailedMd) {
+      let out = "";
+      if (style === "simple" || style === "both") out += '<div class="ds-s"><b>【简明题解】</b><br/>' + esc(texToReadable(simpleMd || "")).replace(/\n/g, "<br/>") + "</div>";
+      if (style === "detailed" || style === "both") out += '<div class="ds-d"><b>【详细精讲】</b><br/>' + esc(texToReadable(detailedMd || "")).replace(/\n/g, "<br/>") + "</div>";
+      return out;
+    }
     list.forEach(function (ex, idx) {
       if (idx > 0) h += '<p class="br"></p>';
       h += "<h1>" + esc(ex.title) + "</h1><h2>" + esc(isAnswer ? (ex.code + " · 参考答案与评分标准") : ex.subtitle) + "</h2>";
@@ -1161,17 +1231,22 @@
       } else {
         h += "<h3>一、单项选择题答案（每题 3 分，共 24 分）</h3>";
         h += '<table class="g"><tr><th>题号</th>' + [1,2,3,4,5,6,7,8].map(function (n) { return "<th>" + n + "</th>"; }).join("") + "</tr><tr><td>答案</td>" + ex.mcqs.map(function (q) { return "<td><b>" + letters[q.answer] + "</b></td>"; }).join("") + "</tr></table>";
+        ex.mcqs.forEach(function (q, i) {
+          h += "<p><b>" + (i + 1) + ". （" + letters[q.answer] + "）</b></p>" + wordDual(q.simpleSolution || q.note, q.detailedSolution || q.note);
+        });
         h += "<h3>二、填空题答案（每题 3 分，共 18 分）</h3>";
-        ex.blanks.forEach(function (b, i) { h += "<p>" + (i + 9) + ". " + esc(texToReadable(b.answer)) + "</p>"; });
+        ex.blanks.forEach(function (b, i) {
+          h += "<p><b>" + (i + 9) + ". 答案：" + esc(texToReadable(b.answer)) + "</b></p>" + wordDual(b.simpleSolution || b.answer, b.detailedSolution || b.answer);
+        });
         h += "<h3>三、计算题解答（每题 6 分，共 48 分）</h3>";
         ex.computeQids.forEach(function (qid, i) {
           const p = getProb(DATA, qid);
-          if (p) h += "<p><b>" + (i + 15) + ". " + esc(p.title) + "</b><br/>" + esc(texToReadable(p.solution)).replace(/\n/g, "<br/>") + "</p>";
+          if (p) h += "<p><b>" + (i + 15) + ". " + esc(p.title) + "</b></p>" + wordDual(p.simpleSolution || p.solution, p.detailedSolution || p.solution);
         });
         h += "<h3>四、证明题解答（每题 5 分，共 10 分）</h3>";
         ex.proofQids.forEach(function (qid, i) {
           const p = getProb(DATA, qid);
-          if (p) h += "<p><b>" + (i + 23) + ". " + esc(p.title) + "</b><br/>" + esc(texToReadable(p.solution)).replace(/\n/g, "<br/>") + "</p>";
+          if (p) h += "<p><b>" + (i + 23) + ". " + esc(p.title) + "</b></p>" + wordDual(p.simpleSolution || p.solution, p.detailedSolution || p.solution);
         });
       }
     });
@@ -1179,10 +1254,21 @@
     return h;
   }
 
-  function buildStandardExamMarkdown(DATA, paperIds, isAnswer) {
+  function buildStandardExamMarkdown(DATA, paperIds, isAnswer, opts) {
+    const style = normalizeAnsStyle(opts);
     const letters = ["A", "B", "C", "D"];
     const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
     const lines = [];
+    function pushDual(simpleMd, detailedMd) {
+      if (style === "simple" || style === "both") {
+        lines.push("**⚡ 简明题解：**\n" + (simpleMd || ""));
+        lines.push("");
+      }
+      if (style === "detailed" || style === "both") {
+        lines.push("**✨ 详细精讲：**\n" + (detailedMd || ""));
+        lines.push("");
+      }
+    }
     list.forEach(function (ex, idx) {
       if (idx > 0) lines.push("\n---\n");
       lines.push("# " + ex.title + " " + (isAnswer ? (ex.code + " · 参考答案与评分标准") : ex.subtitle));
@@ -1210,17 +1296,31 @@
       } else {
         lines.push("## 一、单项选择题答案");
         lines.push(ex.mcqs.map(function (q, i) { return (i + 1) + "." + letters[q.answer]; }).join("　"));
-        lines.push("\n## 二、填空题答案");
-        ex.blanks.forEach(function (b, i) { lines.push((i + 9) + ". " + b.answer); });
-        lines.push("\n## 三、计算题解答");
+        lines.push("");
+        ex.mcqs.forEach(function (q, i) {
+          lines.push("### " + (i + 1) + ". （" + letters[q.answer] + "）");
+          pushDual(q.simpleSolution || q.note, q.detailedSolution || q.note);
+        });
+        lines.push("## 二、填空题答案");
+        ex.blanks.forEach(function (b, i) {
+          lines.push("### " + (i + 9) + ". 答案：" + b.answer);
+          pushDual(b.simpleSolution || b.answer, b.detailedSolution || b.answer);
+        });
+        lines.push("## 三、计算题解答");
         ex.computeQids.forEach(function (qid, i) {
           const p = getProb(DATA, qid);
-          if (p) lines.push("### " + (i + 15) + ". " + p.title + "\n" + p.solution + "\n");
+          if (p) {
+            lines.push("### " + (i + 15) + ". " + p.title);
+            pushDual(p.simpleSolution || p.solution, p.detailedSolution || p.solution);
+          }
         });
-        lines.push("\n## 四、证明题解答");
+        lines.push("## 四、证明题解答");
         ex.proofQids.forEach(function (qid, i) {
           const p = getProb(DATA, qid);
-          if (p) lines.push("### " + (i + 23) + ". " + p.title + "\n" + p.solution + "\n");
+          if (p) {
+            lines.push("### " + (i + 23) + ". " + p.title);
+            pushDual(p.simpleSolution || p.solution, p.detailedSolution || p.solution);
+          }
         });
       }
       lines.push("");

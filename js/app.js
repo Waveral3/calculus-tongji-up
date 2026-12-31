@@ -305,9 +305,9 @@
     let html = "";
     html += '<section class="card hero-card stack">';
     html += '  <div class="row-between">';
-    html += '    <div><div class="badge gold">v2.1 · 同济《高等数学·上册》第 1–7 章（含微分方程）</div>';
+    html += '    <div><div class="badge gold">v2.4 · 同济《高等数学·上册》第 1–7 章（含微分方程）</div>';
     html += '    <h1 style="margin:6px 0 4px;font-size:18px;line-height:1.3;">从“被动看卡”升级为“手绘演算 + 跨章综合套卷”</h1>';
-    html += '    <div class="small muted">' + DATA.problems.length + " 道经典母题 · 10 套精华与模拟卷 (S1–S5 + A–E) · 全题目超大/全屏草稿板 · 推演工坊 (" + ws.total + " 关) · " + DATA.formulas.length + " 公式</div></div>";
+    html += '    <div class="small muted">' + DATA.problems.length + " 道经典母题 · 每题双模题解（简单速解 / Gemini 详细精讲）· 10 套套卷 · 全题目大草稿板 · " + DATA.formulas.length + " 公式</div></div>";
     html += "  </div>";
     html += '  <div class="row">';
     html += '    <a class="btn primary" id="homePrintPrimary" href="#/print/P1">🖨️ 两页标准打印卷（5套·100分）</a>';
@@ -473,6 +473,7 @@
       html += '  <div class="row-between"><span class="row"><span class="badge accent">' + p.id.toUpperCase() + '</span><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + '</span><span class="badge">' + esc(p.difficulty) + "</span></span>" + (qRec ? '<span class="badge ' + (qRec.wrong ? "bad" : "ok") + '">' + (qRec.wrong ? "错题" : qRec.bestScore + "%") + "</span>" : "") + "</div>";
       html += '  <a class="q-title" href="#/q/' + p.id + '" style="color:var(--text);">' + esc(p.title) + "</a>";
       html += '  <div class="small muted">' + mm(p.stem.slice(0, 100)) + (p.stem.length > 100 ? "…" : "") + "</div>";
+      html += MD.dualSolHtml("ch:" + p.id, p.simpleSolution || p.solution, p.detailedSolution || p.solution, { initialMode: "none", compact: true });
       html += PAD.inlineHtml("q:" + p.id, { open: false });
       html += "</div>";
     });
@@ -484,6 +485,7 @@
 
     VIEW.innerHTML = html;
     bindFormulaCardActions(VIEW);
+    MD.bindDualSol(VIEW);
     PAD.bind(VIEW, stemLookup);
     document.getElementById("chGoLab").addEventListener("click", function () { labModeState = ch.labMode; location.hash = "#/lab"; });
     document.getElementById("chMask").addEventListener("change", function (e) { STORE.setPref("maskFormulas", e.target.checked); renderChapter(chId); });
@@ -742,14 +744,15 @@
       html += '    <button class="btn primary" id="bzRestart">再来一轮全册快斩</button>';
       html += "  </div>";
       if (bState.missed.length) {
-        html += '<div class="stack"><div class="stage-heading">本轮错题解析</div>';
+        html += '<div class="stack"><div class="stage-heading">本轮错题解析（简单 / 详细双模）</div>';
         bState.missed.forEach(function (c) {
-          html += '<div class="formula-card"><div class="small"><strong>问：</strong>' + mm(c.prompt) + '</div><div class="small" style="color:var(--ok);"><strong>正解：</strong>' + mm(c.options[c.answer]) + '</div><div class="small muted">' + mm(c.note) + "</div></div>";
+          html += '<div class="formula-card"><div class="small"><strong>问：</strong>' + mm(c.prompt) + '</div><div class="small" style="color:var(--ok);"><strong>正解：</strong>' + mm(c.options[c.answer]) + "</div>" + MD.dualSolHtml("bzm:" + c.id, c.simpleSolution || c.note, c.detailedSolution || c.note, { initialMode: "simple", compact: true, allowCollapse: false }) + "</div>";
         });
         html += "</div>";
       }
       html += "</section>";
       VIEW.innerHTML = html;
+      MD.bindDualSol(VIEW);
       const ml = document.getElementById("bzMarkLv");
       if (ml) ml.addEventListener("click", function () { STORE.toggleLevel("l20", true); ml.disabled = true; ml.textContent = "已标记关 20 ✓"; showToast("关 20 已完成！"); });
       const rm = document.getElementById("bzRetryMissed");
@@ -775,13 +778,15 @@
     html += "  </div>";
     if (bState.picked !== null) {
       const ok = bState.picked === q.answer;
-      html += '<div class="' + (ok ? "hint-box" : "pitfall-box") + ' small"><strong>' + (ok ? "✅ 秒对！" : bState.picked === -1 ? "⏱ 超时！" : "✗ 选错了！") + "</strong> " + mm(q.note) + "</div>";
+      html += '<div class="' + (ok ? "hint-box" : "pitfall-box") + ' small"><strong>' + (ok ? "✅ 秒对！" : bState.picked === -1 ? "⏱ 超时！" : "✗ 选错了！") + "</strong> 正确答案：" + mm(q.options[q.answer]) + "</div>";
+      html += MD.dualSolHtml("bz:" + q.id, q.simpleSolution || q.note, q.detailedSolution || q.note, { initialMode: "simple", compact: true, allowCollapse: false });
       html += '<button class="btn primary block" id="bzNext">' + (bState.idx + 1 >= bState.items.length ? "查看成绩单 →" : "下一题 →") + "</button>";
     }
     html += PAD.inlineHtml("bz:" + q.id, { open: false });
     html += "</section>";
 
     VIEW.innerHTML = html;
+    MD.bindDualSol(VIEW);
     PAD.bind(VIEW, stemLookup);
 
     VIEW.querySelectorAll("[data-bzopt]").forEach(function (btn) {
@@ -826,14 +831,14 @@
   // ==========================================================
   // VIEW 8: PROBLEM BANK (#/bank — 108 problems!) — Persistent IME-Safe Search
   // ==========================================================
-  let bkState = { chapter: "all", dim: "all", filter: "all", q: "", expand: false };
+  let bkState = { chapter: "all", dim: "all", filter: "all", q: "", expand: "none" };
   const BANK_CHIPS = ["泰勒", "中值", "分部", "变限", "旋转", "常系数", "积分方程"];
 
   function renderBank() {
     setActiveNav("bank");
 
     let html = '<section class="card stack">';
-    html += '  <div class="card-title"><span>经典母题深度精练库（每题均配大草稿板 &amp; 全屏演算）</span><span class="badge accent" id="bkCountBadge"></span></div>';
+    html += '  <div class="card-title"><span>经典母题深度精练库（每题均配大草稿板 &amp; 简单/详细双解）</span><span class="badge accent" id="bkCountBadge"></span></div>';
     html += '  <div class="filter-bar">';
     html += '    <select id="bkCh"><option value="all">全部章节 (Ch 1–7)</option>';
     DATA.chapters.forEach(function (c) { html += '<option value="' + c.id + '"' + (bkState.chapter === c.id ? " selected" : "") + ">Ch " + c.num + " · " + esc(c.short) + "</option>"; });
@@ -853,7 +858,12 @@
       html += '<button type="button" class="q-chip' + (bkState.q.trim() === kw ? " active" : "") + '" data-bkchip="' + esc(kw) + '">' + esc(kw) + "</button>";
     });
     html += "  </div>";
-    html += '  <label class="toggle-label"><input type="checkbox" id="bkExpand"' + (bkState.expand ? " checked" : "") + "> 📖 直接展开全部规范题解（考前速览）</label>";
+    html += '  <div class="dsol-bulk-bar">';
+    html += '    <span class="small muted">批量题解：</span>';
+    html += '    <button type="button" class="btn sm' + (bkState.expand === "none" ? " active-mode" : "") + '" data-bkexp="none">默认收起</button>';
+    html += '    <button type="button" class="btn sm' + (bkState.expand === "simple" ? " active-mode" : "") + '" data-bkexp="simple">⚡ 全部展开简单解</button>';
+    html += '    <button type="button" class="btn sm' + (bkState.expand === "detailed" ? " active-mode" : "") + '" data-bkexp="detailed">✨ 全部展开详细解</button>';
+    html += "  </div>";
     html += "</section>";
     html += '<div id="bkResults" class="stack"></div>';
 
@@ -895,11 +905,12 @@
           out += '  <a class="q-title" href="#/q/' + p.id + '" style="color:var(--text);">' + esc(p.title) + "</a>";
           out += '  <div class="small muted">' + mm(p.stem.slice(0, 120)) + (p.stem.length > 120 ? "…" : "") + "</div>";
           out += '  <div class="row"><a class="btn sm primary" href="#/q/' + p.id + '">进入深度精练 →</a></div>';
+          out += MD.dualSolHtml("bk:" + p.id, p.simpleSolution || p.solution, p.detailedSolution || p.solution, { initialMode: bkState.expand, compact: true });
           out += PAD.inlineHtml("q:" + p.id, { open: false });
-          if (bkState.expand) out += '<div class="sol-box small" style="margin-top:6px;">' + md(p.solution) + "</div>";
           out += "</div>";
         });
         resEl.innerHTML = out;
+        MD.bindDualSol(resEl);
         PAD.bind(resEl, stemLookup);
       }
     }
@@ -909,7 +920,15 @@
     document.getElementById("bkCh").addEventListener("change", function (e) { bkState.chapter = e.target.value; updateBankResults(); });
     document.getElementById("bkDim").addEventListener("change", function (e) { bkState.dim = e.target.value; updateBankResults(); });
     document.getElementById("bkFlt").addEventListener("change", function (e) { bkState.filter = e.target.value; updateBankResults(); });
-    document.getElementById("bkExpand").addEventListener("change", function (e) { bkState.expand = e.target.checked; updateBankResults(); });
+    VIEW.querySelectorAll("[data-bkexp]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        bkState.expand = btn.getAttribute("data-bkexp");
+        VIEW.querySelectorAll("[data-bkexp]").forEach(function (b) {
+          b.classList.toggle("active-mode", b.getAttribute("data-bkexp") === bkState.expand);
+        });
+        updateBankResults();
+      });
+    });
 
     let bkComposing = false;
     qi.addEventListener("compositionstart", function () { bkComposing = true; });
@@ -997,7 +1016,7 @@
     html += "</section>";
 
     html += '<section class="card stack">';
-    html += '  <details><summary>📖 展开完整规范解答</summary><div class="sol-box" style="margin-top:8px;">' + md(p.solution) + "</div></details>";
+    html += MD.dualSolHtml("q:" + p.id, p.simpleSolution || p.solution, p.detailedSolution || p.solution, { initialMode: "none", label: "📖 Gemini 双模题解（按需一键切换）" });
     html += '  <div class="pitfall-box small"><strong>⚠ 易错陷阱：</strong>' + mm(p.pitfall) + "</div>";
     html += '  <div class="card-title" style="margin-top:4px;"><span>🔄 举一反三 · 变式追问</span></div>';
     p.probes.forEach(function (pr, i) {
@@ -1011,6 +1030,7 @@
     html += "</div></section>";
 
     VIEW.innerHTML = html;
+    MD.bindDualSol(VIEW);
     PAD.bind(VIEW, stemLookup);
 
     let rem = p.minutes * 60;
@@ -1302,6 +1322,7 @@
 
     const ms = mockState;
     if (ms.phase === "paper") {
+      const bulkMode = ms.paperSolMode || "none";
       let html = '<section class="card hero-card stack">';
       html += '  <div class="row-between"><span class="badge gold">整卷同屏精刷 · 共 ' + ms.items.length + ' 题</span><span id="mPaperClock" class="countdown-ring">' + fmtTime(ms.paperSec || 0) + "</span></div>";
       html += '  <h2 style="margin:2px 0;font-size:16px;">' + esc(ms.sheetName) + "</h2>";
@@ -1311,6 +1332,12 @@
       html += '    <button class="btn sm" id="mExportCurrent">📤 导出本卷</button>';
       html += '    <button class="btn sm" id="mPaperAbort">退出套卷</button>';
       html += '    <button class="btn sm ok" id="mPaperFinish">✓ 完成整卷 → 核对采分点打分</button>';
+      html += "  </div>";
+      html += '  <div class="dsol-bulk-bar">';
+      html += '    <span class="small muted">全卷题解：</span>';
+      html += '    <button type="button" class="btn sm' + (bulkMode === "none" ? " active-mode" : "") + '" data-mpbulk="none">全部收起</button>';
+      html += '    <button type="button" class="btn sm' + (bulkMode === "simple" ? " active-mode" : "") + '" data-mpbulk="simple">⚡ 全卷简单解</button>';
+      html += '    <button type="button" class="btn sm' + (bulkMode === "detailed" ? " active-mode" : "") + '" data-mpbulk="detailed">✨ 全卷详细解</button>';
       html += "  </div>";
       html += "</section>";
 
@@ -1327,13 +1354,36 @@
         html += '  <details><summary class="small">💡 题眼与三步提示</summary><div class="stack" style="margin-top:6px;"><div class="signal-box small"><strong>题眼：</strong>' + mm(p.signal) + "</div>";
         p.hints.forEach(function (ht) { html += '<div class="step-hint-card small">' + mm(ht) + "</div>"; });
         html += "  </div></details>";
-        html += '  <details><summary class="small">📖 完整规范解答与易错陷阱</summary><div class="stack" style="margin-top:6px;"><div class="sol-box small">' + md(p.solution) + '</div><div class="pitfall-box small"><strong>⚠ 易错陷阱：</strong>' + mm(p.pitfall) + "</div></div></details>";
+        html += MD.dualSolHtml("mp:" + p.id, p.simpleSolution || p.solution, p.detailedSolution || p.solution, { initialMode: bulkMode, compact: true, label: "双模题解" });
+        html += '  <div class="pitfall-box small"><strong>⚠ 易错陷阱：</strong>' + mm(p.pitfall) + "</div>";
         html += "</section>";
       });
       html += '<section class="card"><button class="btn ok block" id="mPaperFinishBottom">✓ 交卷并进入逐题采分点核对 →</button></section>';
 
       VIEW.innerHTML = html;
+      MD.bindDualSol(VIEW);
       PAD.bind(VIEW, stemLookup);
+      VIEW.querySelectorAll("[data-mpbulk]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const mode = btn.getAttribute("data-mpbulk");
+          ms.paperSolMode = mode;
+          VIEW.querySelectorAll("[data-mpbulk]").forEach(function (b) {
+            b.classList.toggle("active-mode", b.getAttribute("data-mpbulk") === mode);
+          });
+          VIEW.querySelectorAll(".dsol-wrap").forEach(function (wrap) {
+            wrap.setAttribute("data-dsol-mode", mode);
+            wrap.querySelectorAll(".dsol-tab").forEach(function (tb) {
+              tb.classList.toggle("active", tb.getAttribute("data-dsol-btn") === mode);
+            });
+            const sp = wrap.querySelector(".dsol-panel.dsol-simple");
+            const dp = wrap.querySelector(".dsol-panel.dsol-detailed");
+            const cb = wrap.querySelector('.dsol-close[data-dsol-btn="none"]');
+            if (sp) sp.hidden = mode !== "simple";
+            if (dp) dp.hidden = mode !== "detailed";
+            if (cb) cb.hidden = mode === "none";
+          });
+        });
+      });
 
       const iv = setInterval(function () {
         if (ms.paused) return;
@@ -1371,7 +1421,7 @@
       html += "  <div>" + md(p.stem) + "</div>";
       if (ms.mode === "review") {
         html += '<div class="signal-box small"><strong>题眼：</strong>' + mm(p.signal) + "</div>";
-        html += '<details><summary>展开规范解答</summary><div class="sol-box" style="margin-top:6px;">' + md(p.solution) + "</div></details>";
+        html += MD.dualSolHtml("mr:" + p.id, p.simpleSolution || p.solution, p.detailedSolution || p.solution, { initialMode: "simple", compact: true, label: "双模题解" });
       }
       html += '  <div class="row-between">';
       html += ms.idx > 0 ? '<button class="btn" id="mPrev">← 上一题</button>' : '<button class="btn" id="mAbort">退出考试</button>';
@@ -1383,6 +1433,7 @@
       html += '<section class="card">' + PAD.inlineHtml("q:" + p.id, { open: true, title: "本题考场大草稿纸（切题自动保留笔迹）" }) + "</section>";
 
       VIEW.innerHTML = html;
+      MD.bindDualSol(VIEW);
       PAD.bind(VIEW, stemLookup);
 
       const iv = setInterval(function () {
@@ -1419,7 +1470,7 @@
         const cm = ms.checkedMap[p.id] || {};
         html += '<section class="card stack">';
         html += '  <div class="row-between"><strong>' + (qIdx + 1) + ". " + esc(p.title) + '</strong><span class="badge ' + p.dim + '">' + DIM_LABEL[p.dim] + "</span></div>";
-        html += '  <details><summary class="small">查看本题规范解答对照</summary><div class="sol-box small" style="margin-top:6px;">' + md(p.solution) + "</div></details>";
+        html += MD.dualSolHtml("msc:" + p.id, p.simpleSolution || p.solution, p.detailedSolution || p.solution, { initialMode: "none", compact: true, label: "参考解答对照" });
         p.checkpoints.forEach(function (cp, ci) {
           const chk = Boolean(cm[ci]);
           html += '<label class="cp-item' + (chk ? " hit" : "") + '"><input type="checkbox" data-scq="' + p.id + '" data-sci="' + ci + '"' + (chk ? " checked" : "") + "/><span>" + mm(cp) + "</span></label>";
@@ -1428,6 +1479,7 @@
       });
       html += '<button class="btn primary block" id="scDone">生成四维加权诊断报告 →</button>';
       VIEW.innerHTML = html;
+      MD.bindDualSol(VIEW);
       VIEW.querySelectorAll("[data-scq]").forEach(function (cb) {
         cb.addEventListener("change", function () {
           const qid = cb.getAttribute("data-scq");
@@ -1526,7 +1578,7 @@
       t.qids.forEach(function (qid) {
         const p = getProblem(qid);
         if (p) {
-          html += '<div class="q-list-item"><a class="q-title" href="#/q/' + p.id + '" style="color:var(--text);">' + p.id.toUpperCase() + " · " + esc(p.title) + '</a><div class="small muted">' + mm(p.signal) + "</div>" + PAD.inlineHtml("q:" + p.id, { open: false }) + "</div>";
+          html += '<div class="q-list-item"><a class="q-title" href="#/q/' + p.id + '" style="color:var(--text);">' + p.id.toUpperCase() + " · " + esc(p.title) + '</a><div class="small muted">' + mm(p.signal) + "</div>" + MD.dualSolHtml("lv:" + p.id, p.simpleSolution || p.solution, p.detailedSolution || p.solution, { initialMode: "none", compact: true }) + PAD.inlineHtml("q:" + p.id, { open: false }) + "</div>";
         }
       });
       html += "</section>";
@@ -1539,6 +1591,7 @@
 
     VIEW.innerHTML = html;
     bindFormulaCardActions(VIEW);
+    MD.bindDualSol(VIEW);
     PAD.bind(VIEW, stemLookup);
     document.getElementById("lvCb").addEventListener("change", function (e) { STORE.toggleLevel(lv.id, e.target.checked); showToast(e.target.checked ? "已标记完成" : "已取消标记"); });
     document.getElementById("lvGo").addEventListener("click", function () { launchLevel(lv); });
@@ -1584,7 +1637,7 @@
     html += '<section class="card stack"><div class="card-title"><span>JSON 完整备份与说明书</span></div>';
     html += '<div class="row"><button class="btn" id="setExpFile">导出 JSON</button><label class="btn" style="cursor:pointer;">导入 JSON<input type="file" id="setImpFile" accept=".json" style="display:none;"/></label><button class="btn bad" id="setReset">重置全部高数进度</button></div>';
     html += '<details><summary>📖 展开内置《使用说明书》</summary><div class="md-content" style="margin-top:8px;">' + md(DATA.manualMd) + "</div></details>";
-    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.6</div>";
+    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.8</div>";
     html += "</section>";
 
     VIEW.innerHTML = html;
@@ -1633,6 +1686,8 @@
   // ==========================================================
   // VIEW 12: IN-APP 2-PAGE STANDARD PRINT VIEW (#/print/:spec[/ans])
   // ==========================================================
+  let printAnsStyle = "both"; // both | simple | detailed
+
   function renderPrintView(specRaw, isAnswer) {
     setActiveNav("print");
     document.body.classList.add("print-exam-mode");
@@ -1656,6 +1711,14 @@
     html += '    <button type="button" class="btn sm' + (!isAnswer ? " gold" : "") + '" id="printModeExam">试题卷</button>';
     html += '    <button type="button" class="btn sm' + (isAnswer ? " gold" : "") + '" id="printModeAns">参考答案</button>';
     html += "  </div>";
+    if (isAnswer) {
+      html += '  <div class="print-toolbar-row" id="printAnsStyleBar">';
+      html += '    <span class="small muted">答案详略：</span>';
+      html += '    <button type="button" class="btn sm' + (printAnsStyle === "simple" ? " gold" : "") + '" data-ansstyle="simple">⚡ 简明答案</button>';
+      html += '    <button type="button" class="btn sm' + (printAnsStyle === "detailed" ? " gold" : "") + '" data-ansstyle="detailed">✨ 详细精讲</button>';
+      html += '    <button type="button" class="btn sm' + (printAnsStyle === "both" ? " gold" : "") + '" data-ansstyle="both">📑 简+详双版</button>';
+      html += "  </div>";
+    }
     html += '  <div class="print-toolbar-row">';
     html += '    <button type="button" class="btn primary sm" id="printDoPrint">🖨️ 打印 / 存 PDF</button>';
     html += '    <button type="button" class="btn gold sm" id="printGenPng">🖼️ 生成 2 页照片 (PNG)</button>';
@@ -1665,9 +1728,24 @@
     html += "  </div>";
     html += "</section>";
     html += '<div id="printPngBox" class="print-inline-png"></div>';
-    html += '<div class="print-sheet-stage">' + (EXPORTER ? EXPORTER.renderStandardExamFragment(DATA, paperIds, isAnswer) : "") + "</div>";
+    html += '<div id="printSheetStage" class="print-sheet-stage">' + (EXPORTER ? EXPORTER.renderStandardExamFragment(DATA, paperIds, isAnswer, { ansStyle: printAnsStyle }) : "") + "</div>";
 
     VIEW.innerHTML = html;
+
+    const stageEl = document.getElementById("printSheetStage");
+    if (isAnswer) {
+      VIEW.querySelectorAll("[data-ansstyle]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          printAnsStyle = btn.getAttribute("data-ansstyle");
+          VIEW.querySelectorAll("[data-ansstyle]").forEach(function (b) {
+            b.classList.toggle("gold", b.getAttribute("data-ansstyle") === printAnsStyle);
+          });
+          if (EXPORTER && stageEl) {
+            stageEl.innerHTML = EXPORTER.renderStandardExamFragment(DATA, paperIds, true, { ansStyle: printAnsStyle });
+          }
+        });
+      });
+    }
 
     document.getElementById("printBackBtn").addEventListener("click", function () {
       location.hash = lastNonPrintHash && lastNonPrintHash !== location.hash ? lastNonPrintHash : "#/mock";
@@ -1714,7 +1792,7 @@
     });
     document.getElementById("printDlDoc").addEventListener("click", function () {
       if (!EXPORTER) return;
-      const content = EXPORTER.buildStandardExamWordHtml(DATA, paperIds, isAnswer);
+      const content = EXPORTER.buildStandardExamWordHtml(DATA, paperIds, isAnswer, { ansStyle: printAnsStyle });
       const blob = new Blob([content], { type: "application/msword;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url; a.download = "高数上_标准期末试卷_" + spec + (isAnswer ? "_参考答案" : "") + ".doc";
@@ -1724,7 +1802,7 @@
     });
     document.getElementById("printDlHtml").addEventListener("click", function () {
       if (!EXPORTER) return;
-      const content = isAnswer ? EXPORTER.buildStandardAnswerHtml(DATA, paperIds) : EXPORTER.buildStandardExamHtml(DATA, paperIds);
+      const content = isAnswer ? EXPORTER.buildStandardAnswerHtml(DATA, paperIds, { ansStyle: printAnsStyle }) : EXPORTER.buildStandardExamHtml(DATA, paperIds);
       const blob = new Blob([content], { type: "text/html;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url; a.download = "高数上_标准期末试卷_" + spec + (isAnswer ? "_参考答案" : "") + ".html";

@@ -255,5 +255,78 @@
     return restoreMath(out.join("\n"), bucket);
   }
 
-  global.CALC_MD = { escape: esc, inline: inline, render: render };
+  function dualSolHtml(idKey, simpleMd, detailedMd, opts) {
+    const o = opts || {};
+    const init = (o.initialMode === "simple" || o.initialMode === "detailed") ? o.initialMode : "none";
+    const allowCollapse = o.allowCollapse !== false;
+    const compact = Boolean(o.compact);
+    const label = o.label ? esc(o.label) : "";
+    const safeKey = esc(String(idKey || "dsol"));
+    const sHtml = render(simpleMd || "");
+    const dHtml = render(detailedMd || "");
+    const sActive = init === "simple";
+    const dActive = init === "detailed";
+    const openAny = sActive || dActive;
+
+    let h = '<div class="dsol-wrap' + (compact ? " compact" : "") + '" data-dsol-key="' + safeKey + '" data-dsol-mode="' + init + '" data-dsol-collapsible="' + (allowCollapse ? "1" : "0") + '">';
+    h += '  <div class="dsol-bar">';
+    if (label) h += '    <span class="dsol-label">' + label + "</span>";
+    h += '    <div class="dsol-tabs">';
+    h += '      <button type="button" class="dsol-tab simple' + (sActive ? " active" : "") + '" data-dsol-btn="simple">⚡ 简单题解</button>';
+    h += '      <button type="button" class="dsol-tab detailed' + (dActive ? " active" : "") + '" data-dsol-btn="detailed">✨ 详细题解</button>';
+    if (allowCollapse) {
+      h += '      <button type="button" class="dsol-close" data-dsol-btn="none"' + (openAny ? "" : " hidden") + ">收起</button>";
+    }
+    h += "    </div>";
+    h += "  </div>";
+    h += '  <div class="dsol-panel dsol-simple"' + (sActive ? "" : " hidden") + '>';
+    h += '    <div class="dsol-badge simple">⚡ 简单题解 · 极速考场版</div>';
+    h += '    <div class="dsol-body">' + sHtml + "</div>";
+    h += "  </div>";
+    h += '  <div class="dsol-panel dsol-detailed"' + (dActive ? "" : " hidden") + '>';
+    h += '    <div class="dsol-badge detailed">✨ 详细题解 · Gemini 保姆级精讲</div>';
+    h += '    <div class="dsol-body">' + dHtml + "</div>";
+    h += "  </div>";
+    h += "</div>";
+    return h;
+  }
+
+  function bindDualSol(root, onChange) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll(".dsol-wrap").forEach(function (wrap) {
+      if (wrap.getAttribute("data-dsol-bound") === "1") return;
+      wrap.setAttribute("data-dsol-bound", "1");
+      const allowCollapse = wrap.getAttribute("data-dsol-collapsible") !== "0";
+      const sPanel = wrap.querySelector(".dsol-panel.dsol-simple");
+      const dPanel = wrap.querySelector(".dsol-panel.dsol-detailed");
+      const closeBtn = wrap.querySelector('.dsol-close[data-dsol-btn="none"]');
+
+      function applyMode(next) {
+        wrap.setAttribute("data-dsol-mode", next);
+        wrap.querySelectorAll(".dsol-tab").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-dsol-btn") === next);
+        });
+        if (sPanel) sPanel.hidden = next !== "simple";
+        if (dPanel) dPanel.hidden = next !== "detailed";
+        if (closeBtn) closeBtn.hidden = next === "none";
+        if (typeof onChange === "function") onChange(next, wrap.getAttribute("data-dsol-key"));
+      }
+
+      wrap.querySelectorAll("[data-dsol-btn]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const target = btn.getAttribute("data-dsol-btn");
+          const cur = wrap.getAttribute("data-dsol-mode") || "none";
+          if (target === "none") {
+            applyMode("none");
+          } else if (target === cur && allowCollapse) {
+            applyMode("none");
+          } else {
+            applyMode(target);
+          }
+        });
+      });
+    });
+  }
+
+  global.CALC_MD = { escape: esc, inline: inline, render: render, dualSolHtml: dualSolHtml, bindDualSol: bindDualSol };
 })(window);
