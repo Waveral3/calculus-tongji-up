@@ -1,7 +1,7 @@
 {
   "name": "高数(上)·深度思维研习站",
   "short_name": "高数上研习",
-  "description": "同济版《高等数学（上册）》第 1–7 章：108 道母题、116 公式全集、10 套精华与模拟套卷（支持导出 PNG 长图/PDF/Word/MD）、可自由缩放手绘草稿板（离线可用）",
+  "description": "同济版《高等数学（上册）》第 1–7 章：108 道母题、116 公式、5 套 100 分高校标准黑白印刷期末卷（2页A4）+ 10 套专题套卷（支持导出 PNG/PDF/Word/MD）",
   "start_url": "/calculus-tongji-up/",
   "scope": "/calculus-tongji-up/",
   "display": "standalone",

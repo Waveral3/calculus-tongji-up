@@ -1,18 +1,18 @@
 // Service Worker for 同济高数(上)深度研习站 PWA (Network-First, full offline fallback)
-const CACHE_NAME = "calc-up-v2.5";
+const CACHE_NAME = "calc-up-v2.6";
 const PRECACHE = [
   "./",
   "./index.html",
-  "./css/app.css?v=2.2",
-  "./data/calc_data.js?v=2.2",
+  "./css/app.css?v=2.3",
+  "./data/calc_data.js?v=2.3",
   "./js/math.js",
   "./js/md.js",
   "./js/store.js",
-  "./js/scratchpad.js?v=2.2",
-  "./js/exporter.js?v=2.2",
-  "./js/workshop.js?v=2.2",
+  "./js/scratchpad.js?v=2.3",
+  "./js/exporter.js?v=2.3",
+  "./js/workshop.js?v=2.3",
   "./js/lab.js",
-  "./js/app.js?v=2.2",
+  "./js/app.js?v=2.3",
   "./manifest.webmanifest",
   "./apple-touch-icon.png",
   "./icons/calc-icon-180-v1.png",

@@ -307,7 +307,7 @@
     html += '    <div class="small muted">' + DATA.problems.length + " 道经典母题 · 10 套精华与模拟卷 (S1–S5 + A–E) · 全题目超大/全屏草稿板 · 推演工坊 (" + ws.total + " 关) · " + DATA.formulas.length + " 公式</div></div>";
     html += "  </div>";
     html += '  <div class="row">';
-    html += '    <a class="btn primary" href="#/mock">🔥 10 套精华与模拟卷</a>';
+    html += '    <a class="btn primary" href="#/mock">🏛️ 5套100分标准印刷卷</a>';
     html += '    <a class="btn gold" href="#/bank">📚 ' + DATA.problems.length + ' 道母题精练</a>';
     html += '    <a class="btn" href="#/formulas">📐 公式全集</a>';
     html += '    <a class="btn" href="#/workshop">⚡ 推演工坊</a>';
@@ -1211,6 +1211,26 @@
       html += '  <button type="button" class="btn primary block" id="mExportBundle">📦 合并导出照片 / 文档（多套聚集在一起：PNG / PDF / Word / MD）</button>';
       html += "</section>";
 
+      const stdExams = DATA.standardExams || [];
+      if (stdExams.length) {
+        html += '<section class="card stack" style="border:1.5px solid var(--text);">';
+        html += '  <div class="card-title"><span>🏛️ 高校标准期末印刷试卷（100 分 · 24 题 · 仿印刷 2 页 A4，共 ' + stdExams.length + ' 套）</span><button type="button" class="btn sm primary" id="mStdExportAll">📦 导出 5 套全集 (120题 · PDF/Word/照片)</button></div>';
+        html += '  <div class="small muted">1:1 大学期末考试版式：卷头评分表 + 一、单选(8×3=24分) + 二、填空(6×3=18分) + 三、计算(8×6=48分) + 四、证明(2×5=10分)，含独立参考答案。</div>';
+        html += '  <div class="grid-2">';
+        stdExams.forEach(function (ex) {
+          html += '<div class="formula-card" style="background:var(--surface-2);">';
+          html += '  <div class="row-between"><strong>' + esc(ex.code) + " · " + esc(ex.shortTitle) + '</strong><span class="badge">100分 · 24题 · 2页</span></div>';
+          html += '  <div class="row">';
+          html += '    <button type="button" class="btn sm primary" data-std-print="' + ex.id + '">🖨️ 打印 2 页试卷</button>';
+          html += '    <button type="button" class="btn sm gold" data-std-export="' + ex.id + '">🖼️ 导出照片/文档</button>';
+          html += '    <button type="button" class="btn sm" data-std-ans="' + ex.id + '">✅ 参考答案</button>';
+          html += "  </div>";
+          html += "</div>";
+        });
+        html += "  </div>";
+        html += "</section>";
+      }
+
       html += '<section class="card stack">';
       html += '  <div class="card-title"><span>🔥 精华与重点综合套卷（' + essenceSheets.length + ' 套 · 50 道不重样跨章母题精选）</span><span class="badge gold">期末必刷</span></div>';
       html += '  <div class="stack">';
@@ -1238,6 +1258,31 @@
         const r = VIEW.querySelector('input[name="mockRole"]:checked');
         return r ? r.value : "self";
       }
+      const msea = document.getElementById("mStdExportAll");
+      if (msea && EXPORTER) msea.addEventListener("click", function () { EXPORTER.openStandardModal(DATA, "ALL"); });
+      VIEW.querySelectorAll("[data-std-export]").forEach(function (b) {
+        b.addEventListener("click", function () { if (EXPORTER) EXPORTER.openStandardModal(DATA, b.getAttribute("data-std-export")); });
+      });
+      VIEW.querySelectorAll("[data-std-print]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (!EXPORTER) return;
+          const id = b.getAttribute("data-std-print");
+          const htmlDoc = EXPORTER.buildStandardExamHtml(DATA, [id]);
+          const win = window.open("", "_blank");
+          if (win && win.document) { win.document.open(); win.document.write(htmlDoc); win.document.close(); setTimeout(function () { try { win.focus(); win.print(); } catch (e) {} }, 260); }
+          else EXPORTER.openStandardModal(DATA, id);
+        });
+      });
+      VIEW.querySelectorAll("[data-std-ans]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (!EXPORTER) return;
+          const id = b.getAttribute("data-std-ans");
+          const htmlDoc = EXPORTER.buildStandardAnswerHtml(DATA, [id]);
+          const win = window.open("", "_blank");
+          if (win && win.document) { win.document.open(); win.document.write(htmlDoc); win.document.close(); setTimeout(function () { try { win.focus(); } catch (e) {} }, 260); }
+          else EXPORTER.openStandardModal(DATA, id);
+        });
+      });
       VIEW.querySelectorAll("[data-sheet]").forEach(function (b) { b.addEventListener("click", function () { startMockSession(b.getAttribute("data-sheet"), chosenMode(), "run"); }); });
       VIEW.querySelectorAll("[data-sheet-paper]").forEach(function (b) { b.addEventListener("click", function () { startMockSession(b.getAttribute("data-sheet-paper"), chosenMode(), "paper"); }); });
       VIEW.querySelectorAll("[data-sheet-export]").forEach(function (b) { b.addEventListener("click", function () { if (EXPORTER) EXPORTER.openModal(DATA, b.getAttribute("data-sheet-export")); }); });
@@ -1538,7 +1583,7 @@
     html += '<section class="card stack"><div class="card-title"><span>JSON 完整备份与说明书</span></div>';
     html += '<div class="row"><button class="btn" id="setExpFile">导出 JSON</button><label class="btn" style="cursor:pointer;">导入 JSON<input type="file" id="setImpFile" accept=".json" style="display:none;"/></label><button class="btn bad" id="setReset">重置全部高数进度</button></div>';
     html += '<details><summary>📖 展开内置《使用说明书》</summary><div class="md-content" style="margin-top:8px;">' + md(DATA.manualMd) + "</div></details>";
-    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.4</div>";
+    html += '<div class="small muted">' + esc(DATA.meta.textbook) + " · v" + esc(DATA.meta.version) + " · 端口 8768 / 8790 · 缓存 calc-up-v2.5</div>";
     html += "</section>";
 
     VIEW.innerHTML = html;

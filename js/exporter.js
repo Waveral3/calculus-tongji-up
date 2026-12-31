@@ -877,6 +877,603 @@
     activeBackdrop = { backdrop: backdrop, keyListener: keyListener };
   }
 
+  // ==========================================================
+  // AUTHENTIC 1:1 UNIVERSITY PRINTED EXAM PAPER (2-page A4, 100 pts, 24 qs)
+  // ==========================================================
+  const STANDARD_EXAM_CSS = [
+    "@page { size: A4; margin: 12mm 14mm 12mm 14mm; }",
+    "* { box-sizing: border-box; }",
+    "body { margin: 0; padding: 0; background: #e3dfd4; color: #111111; font-family: 'SimSun', 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif; font-size: 13.5px; line-height: 1.56; }",
+    ".no-print { position: sticky; top: 0; z-index: 20; background: #222; color: #fff; padding: 9px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; }",
+    ".no-print button { background: #fff; color: #111; border: 1px solid #ccc; border-radius: 5px; padding: 6px 13px; font-weight: 700; cursor: pointer; font-size: 12.5px; }",
+    ".exam-page { width: 210mm; height: 296mm; padding: 14mm 15mm 11mm 15mm; margin: 12px auto; background: #f6f4ec; color: #111; box-shadow: 0 3px 18px rgba(0,0,0,0.16); display: flex; flex-direction: column; overflow: hidden; page-break-after: always; break-after: page; }",
+    ".exam-page:last-of-type { page-break-after: auto; break-after: auto; }",
+    ".std-title-main { font-family: 'SimHei', 'Heiti SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 24px; font-weight: 800; text-align: center; letter-spacing: 3px; margin: 2px 0 4px; color: #111; }",
+    ".std-title-sub { font-family: 'SimHei', 'Heiti SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 17px; font-weight: 700; text-align: center; letter-spacing: 1px; margin: 0 0 9px; color: #111; }",
+    ".std-meta-row { text-align: center; font-size: 12.5px; font-weight: 600; font-family: 'SimHei', 'PingFang SC', 'Microsoft YaHei', sans-serif; margin: 0 0 8px; letter-spacing: 0.3px; }",
+    ".std-meta-row span { margin: 0 9px; white-space: nowrap; }",
+    ".std-stu-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12.5px; font-family: 'SimSun', 'Songti SC', serif; margin: 0 0 8px; white-space: nowrap; }",
+    ".std-stu-line { display: inline-block; border-bottom: 1px solid #222; min-width: 68px; height: 14px; }",
+    ".std-stu-line.wide { min-width: 90px; }",
+    ".std-grade-tbl { width: 100%; border-collapse: collapse; margin: 0 0 8px; font-size: 12.5px; text-align: center; font-family: 'SimSun', 'Songti SC', serif; }",
+    ".std-grade-tbl th, .std-grade-tbl td { border: 1px solid #222; padding: 3px 6px; height: 24px; font-weight: normal; }",
+    ".std-grade-tbl th { font-family: 'SimHei', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-weight: 700; }",
+    ".std-sec-hd { font-family: 'SimHei', 'Heiti SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13.8px; font-weight: 700; margin: 8px 0 4px; color: #111; }",
+    ".std-q-mcq { margin: 3px 0 5px; }",
+    ".std-q-stem { margin: 0 0 2px; line-height: 1.44; }",
+    ".std-opts { display: grid; gap: 2px 10px; padding-left: 20px; margin-top: 1px; }",
+    ".std-opts.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }",
+    ".std-opts.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }",
+    ".std-opt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.45; }",
+    ".std-q-fill { margin: 6px 0; line-height: 1.56; }",
+    ".std-blank { display: inline-block; border-bottom: 1px solid #222; min-width: 112px; margin: 0 3px; height: 14px; vertical-align: -2px; }",
+    ".std-p2-hd { font-family: 'SimHei', 'Heiti SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 18px; font-weight: 800; text-align: center; line-height: 1.45; letter-spacing: 1px; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 1.5px solid #222; }",
+    ".std-q-calc { margin: 16px 0 24px; line-height: 1.65; }",
+    ".std-q-proof { margin: 18px 0 26px; line-height: 1.68; }",
+    ".std-q-calc > p:first-child, .std-q-proof > p:first-child { display: inline; }",
+    ".std-q-calc > p:first-child + p, .std-q-proof > p:first-child + p { margin-top: 6px; }",
+    ".std-footer { margin-top: auto; padding-top: 8px; text-align: center; font-size: 11.5px; color: #333; font-family: 'SimSun', 'Songti SC', serif; letter-spacing: 0.5px; }",
+    // Transparent borderless math printed directly onto exam paper
+    ".math-inline, .math-display { font-family: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', 'Times New Roman', Georgia, serif; color: #111; font-size: 1.04em; line-height: 1.28; }",
+    ".math-inline { display: inline; padding: 0 1px; }",
+    ".math-display { display: block; margin: 5px 0; padding: 2px 0; background: transparent; border: none; text-align: center; }",
+    ".math-expr { display: inline-block; text-align: left; white-space: nowrap; }",
+    ".m-var { font-style: italic; padding-right: 0.04em; }",
+    ".m-fn, .m-rm { font-style: normal; padding: 0 0.08em; }",
+    ".m-bf { font-weight: 700; font-style: normal; }",
+    ".m-text { font-family: 'SimSun', 'Songti SC', 'Microsoft YaHei', sans-serif; font-size: 0.88em; font-style: normal; }",
+    ".m-op { padding: 0 0.14em; } .m-rel { padding: 0 0.2em; }",
+    ".m-sp-thin { display: inline-block; width: 0.16em; } .m-sp-med { display: inline-block; width: 0.26em; } .m-sp-thick { display: inline-block; width: 0.34em; } .m-sp-quad { display: inline-block; width: 0.9em; } .m-sp-qquad { display: inline-block; width: 1.6em; }",
+    ".m-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 0.14em; line-height: 1.1; font-size: 0.86em; }",
+    ".m-tfrac { font-size: 0.78em; }",
+    ".m-num { display: block; border-bottom: 1.05px solid currentColor; padding: 0 0.2em 1px; white-space: nowrap; }",
+    ".m-den { display: block; padding: 1px 0.2em 0; white-space: nowrap; }",
+    ".m-sqrt { display: inline-flex; align-items: baseline; vertical-align: middle; margin: 0 0.06em; }",
+    ".m-sqrt-idx { font-size: 0.65em; margin-right: -0.18em; position: relative; top: -0.55em; }",
+    ".m-sqrt-sign { font-size: 1.12em; line-height: 1; padding-right: 0.03em; }",
+    ".m-rad { border-top: 1.1px solid currentColor; padding: 1px 0.14em 0 0.07em; display: inline-block; }",
+    ".m-atom { display: inline; white-space: nowrap; }",
+    ".m-sup, .m-prime { font-size: 0.72em; vertical-align: 0.48em; line-height: 0; }",
+    ".m-sub { font-size: 0.72em; vertical-align: -0.25em; line-height: 0; }",
+    ".m-subsup { display: inline-flex; flex-direction: column; vertical-align: middle; font-size: 0.66em; line-height: 1.02; margin-left: 0.05em; }",
+    ".m-sup-i, .m-sub-i { display: block; text-align: left; }",
+    ".m-bigop-stack { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.0; margin: 0 0.16em; }",
+    ".m-bo-sup, .m-bo-sub { font-size: 0.66em; white-space: nowrap; }",
+    ".m-bo-sym.m-int { font-size: 1.42em; } .m-bo-sym.m-sum { font-size: 1.3em; } .m-bo-sym.m-lim { font-family: 'Times New Roman', Georgia, serif; font-style: normal; font-size: 0.94em; }",
+    ".m-delim-lg { font-size: 1.18em; vertical-align: middle; } .m-delim-xl { font-size: 1.48em; vertical-align: middle; }",
+    ".m-over { border-top: 1.05px solid currentColor; display: inline-block; line-height: 1.1; } .m-under { border-bottom: 1.05px solid currentColor; display: inline-block; }",
+    ".m-acc { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 0.85; } .m-acc-top { font-size: 0.65em; margin-bottom: -0.15em; }",
+    ".m-cases { display: inline-flex; align-items: stretch; vertical-align: middle; margin: 0 0.12em; }",
+    ".m-cases-brace { font-size: 2.05em; line-height: 0.9; font-weight: 300; padding-right: 0.08em; display: flex; align-items: center; }",
+    ".m-cases-body { display: inline-flex; flex-direction: column; gap: 2px; text-align: left; font-size: 0.92em; }",
+    ".m-cases-row { display: flex; gap: 10px; align-items: baseline; white-space: nowrap; } .m-cases-cond { color: #111; font-size: 0.92em; }",
+    ".m-mat { display: inline-flex; align-items: center; vertical-align: middle; gap: 2px; } .m-mat-br { font-size: 1.7em; line-height: 1; font-weight: 300; } .m-mat-grid { display: inline-flex; flex-direction: column; gap: 2px; padding: 0 3px; } .m-mat-row { display: flex; gap: 8px; justify-content: space-around; }",
+    ".m-aligned { display: inline-flex; flex-direction: column; gap: 3px; text-align: left; } .m-aligned-row { display: flex; gap: 4px; align-items: baseline; white-space: nowrap; }",
+    ".m-binom { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.8em; line-height: 1.05; padding: 0 2px; }",
+    // Companion Answer Key styling
+    ".ans-wrap { max-width: 210mm; margin: 12px auto; padding: 14mm 15mm; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,0.1); page-break-after: always; break-after: page; }",
+    ".ans-wrap:last-of-type { page-break-after: auto; break-after: auto; }",
+    ".ans-tbl { width: 100%; border-collapse: collapse; margin: 6px 0 12px; text-align: center; font-size: 12.5px; }",
+    ".ans-tbl th, .ans-tbl td { border: 1px solid #222; padding: 4px 6px; }",
+    ".ans-item { margin: 8px 0; padding-bottom: 7px; border-bottom: 1px dashed #ccc; break-inside: avoid; }",
+    "p { margin: 3px 0; }",
+    "@media print { body { background: #fff !important; } .no-print { display: none !important; } .exam-page { width: auto; height: 272mm; margin: 0; padding: 0; background: #fff !important; box-shadow: none !important; } .ans-wrap { margin: 0; padding: 0; box-shadow: none; max-width: 100%; } }",
+  ].join("\n");
+
+  function formatExamStemHtml(stem, isProof) {
+    let s = String(stem || "").trim();
+    // Collapse short prompt + $$...$$ onto one line for computation questions (matches authentic printed papers!)
+    if (!isProof) {
+      s = s.replace(/\s*\$\$([\s\S]*?)\$\$\s*/g, function (_, tex) {
+        return " $" + tex.replace(/\s+/g, " ").trim() + "$ ";
+      });
+    }
+    return md(s).replace(/<\/p>\s*<p>/g, "<br/>");
+  }
+
+  function renderSingleStandardExamPages(DATA, ex) {
+    const letters = ["A", "B", "C", "D"];
+    let p1 = '<section class="exam-page" data-paper="' + esc(ex.id) + '" data-page="1">';
+    p1 += '<div class="std-title-main">' + esc(ex.title) + "</div>";
+    p1 += '<div class="std-title-sub">' + esc(ex.subtitle) + "</div>";
+    p1 += '<div class="std-meta-row"><span>课程名称：《高等数学（上）》</span><span>考试时间：' + ex.duration + ' 分钟</span><span>满分：' + ex.totalScore + ' 分</span><span>考试形式：闭卷</span></div>';
+    p1 += '<div class="std-stu-row"><span>学院：<i class="std-stu-line"></i></span><span>专业：<i class="std-stu-line"></i></span><span>班级：<i class="std-stu-line"></i></span><span>学号：<i class="std-stu-line wide"></i></span><span>姓名：<i class="std-stu-line"></i></span></div>';
+    p1 += '<table class="std-grade-tbl"><thead><tr><th>题号</th><th>一</th><th>二</th><th>三</th><th>四</th><th>总分</th><th>评卷人</th></tr></thead><tbody>';
+    p1 += '<tr><td>得分</td><td></td><td></td><td></td><td></td><td></td><td rowspan="2"></td></tr>';
+    p1 += '<tr><td>阅卷人</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>';
+
+    p1 += '<div class="std-sec-hd">一、单项选择题（本大题共 8 小题，每小题 3 分，共 24 分）</div>';
+    ex.mcqs.forEach(function (q, i) {
+      const colsCls = q.cols === 2 ? "c2" : "c4";
+      p1 += '<div class="std-q-mcq">';
+      p1 += '  <div class="std-q-stem">' + (i + 1) + ". " + mm(q.stem) + "</div>";
+      p1 += '  <div class="std-opts ' + colsCls + '">';
+      q.options.forEach(function (opt, oi) {
+        p1 += '<div class="std-opt">(' + letters[oi] + ") " + mm(opt) + "</div>";
+      });
+      p1 += "  </div>";
+      p1 += "</div>";
+    });
+
+    p1 += '<div class="std-sec-hd" style="margin-top:12px;">二、填空题（本大题共 6 小题，每小题 3 分，共 18 分）</div>';
+    ex.blanks.forEach(function (b, i) {
+      const bStem = mm(b.stem).replace(/___/g, '<span class="std-blank"></span>');
+      p1 += '<div class="std-q-fill">' + (i + 9) + ". " + bStem + "</div>";
+    });
+
+    p1 += '<div class="std-footer">' + esc(ex.title) + "期末综合模拟试题（" + esc(ex.code) + "）　第 1 页（共 2 页）</div>";
+    p1 += "</section>";
+
+    let p2 = '<section class="exam-page" data-paper="' + esc(ex.id) + '" data-page="2">';
+    p2 += '<div class="std-p2-hd">' + esc(ex.title) + "期末综合模拟试题<br/>（" + esc(ex.code) + " · " + esc(ex.shortTitle) + "）</div>";
+
+    p2 += '<div class="std-sec-hd">三、计算题（本大题共 8 小题，每小题 6 分，共 48 分）</div>';
+    ex.computeQids.forEach(function (qid, i) {
+      const p = getProb(DATA, qid);
+      if (!p) return;
+      p2 += '<div class="std-q-calc">' + (i + 15) + ". " + formatExamStemHtml(p.stem, false) + "</div>";
+    });
+
+    p2 += '<div class="std-sec-hd" style="margin-top:10px;">四、证明题（本大题共 2 小题，每小题 5 分，共 10 分）</div>';
+    ex.proofQids.forEach(function (qid, i) {
+      const p = getProb(DATA, qid);
+      if (!p) return;
+      p2 += '<div class="std-q-proof">' + (i + 23) + ". " + formatExamStemHtml(p.stem, true) + "</div>";
+    });
+
+    p2 += '<div class="std-footer">' + esc(ex.title) + "期末综合模拟试题（" + esc(ex.code) + "）　第 2 页（共 2 页）</div>";
+    p2 += "</section>";
+    return p1 + p2;
+  }
+
+  function buildStandardExamHtml(DATA, paperIds) {
+    const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
+    const title = list.length === 1 ? (list[0].title + " " + list[0].subtitle) : "同济版《高等数学（上册）》标准期末模拟试卷合集";
+    let body = '<div class="no-print"><span><strong>仿印刷黑白标准期末卷</strong> · ' + esc(title) + "（每套 2 页 A4，满分 100 分）</span><button type=\"button\" onclick=\"window.print()\">🖨 打印 / 另存为 PDF</button></div>";
+    list.forEach(function (ex) { body += renderSingleStandardExamPages(DATA, ex); });
+    return "<!DOCTYPE html>\n<html lang=\"zh-CN\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"/><title>" + esc(title) + "</title><style>\n" + STANDARD_EXAM_CSS + "\n</style></head><body>\n" + body + "\n</body></html>\n";
+  }
+
+  function buildStandardAnswerHtml(DATA, paperIds) {
+    const letters = ["A", "B", "C", "D"];
+    const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
+    const title = list.length === 1 ? (list[0].code + " · 参考答案与评分标准") : "同济版《高等数学（上册）》5套标准试卷参考答案与评分标准";
+    let body = '<div class="no-print"><span><strong>参考答案与评分标准</strong> · ' + esc(title) + '</span><button type="button" onclick="window.print()">🖨 打印 / 另存为 PDF</button></div>';
+    list.forEach(function (ex) {
+      body += '<div class="ans-wrap">';
+      body += '<div class="std-title-main" style="font-size:20px;">' + esc(ex.title) + "期末模拟试题（" + esc(ex.code) + "）</div>";
+      body += '<div class="std-title-sub" style="font-size:15px;">参考答案与评分标准</div>';
+      body += '<div class="std-sec-hd">一、单项选择题答案（每题 3 分，共 24 分）</div>';
+      body += '<table class="ans-tbl"><thead><tr><th>题号</th>';
+      for (let i = 1; i <= 8; i++) body += "<th>" + i + "</th>";
+      body += "</tr></thead><tbody><tr><td>答案</td>";
+      ex.mcqs.forEach(function (q) { body += "<td><strong>" + letters[q.answer] + "</strong></td>"; });
+      body += "</tr></tbody></table>";
+      ex.mcqs.forEach(function (q, i) {
+        body += '<div style="font-size:12px;margin:2px 0;">' + (i + 1) + ". （" + letters[q.answer] + "）" + mm(q.note) + "</div>";
+      });
+      body += '<div class="std-sec-hd">二、填空题答案（每题 3 分，共 18 分）</div>';
+      ex.blanks.forEach(function (b, i) {
+        body += '<div style="margin:4px 0;">' + (i + 9) + ". " + mm(b.answer) + "</div>";
+      });
+      body += '<div class="std-sec-hd">三、计算题解析（每题 6 分，共 48 分）</div>';
+      ex.computeQids.forEach(function (qid, i) {
+        const p = getProb(DATA, qid);
+        if (!p) return;
+        body += '<div class="ans-item"><div><strong>' + (i + 15) + ".</strong> " + mm(p.title) + " <span>[" + p.id.toUpperCase() + "]</span></div><div>" + md(p.solution) + '</div><div style="font-size:11.8px;color:#333;"><strong>易错提示：</strong>' + mm(p.pitfall) + "</div></div>";
+      });
+      body += '<div class="std-sec-hd">四、证明题解析（每题 5 分，共 10 分）</div>';
+      ex.proofQids.forEach(function (qid, i) {
+        const p = getProb(DATA, qid);
+        if (!p) return;
+        body += '<div class="ans-item"><div><strong>' + (i + 23) + ".</strong> " + mm(p.title) + " <span>[" + p.id.toUpperCase() + "]</span></div><div>" + md(p.solution) + '</div><div style="font-size:11.8px;color:#333;"><strong>易错提示：</strong>' + mm(p.pitfall) + "</div></div>";
+      });
+      body += "</div>";
+    });
+    return "<!DOCTYPE html>\n<html lang=\"zh-CN\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"/><title>" + esc(title) + "</title><style>\n" + STANDARD_EXAM_CSS + "\n</style></head><body>\n" + body + "\n</body></html>\n";
+  }
+
+  function buildStandardExamWordHtml(DATA, paperIds, isAnswer) {
+    const letters = ["A", "B", "C", "D"];
+    const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
+    const title = isAnswer ? "高数上_标准期末试卷_参考答案" : "高数上_标准期末试卷_试题卷";
+    let h = '\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>' + esc(title) + "</title>";
+    h += "<style>body{font-family:'SimSun','Microsoft YaHei',serif;font-size:10.5pt;color:#111;line-height:1.5;}h1{font-family:'SimHei',sans-serif;font-size:16pt;text-align:center;margin:4pt 0;}h2{font-family:'SimHei',sans-serif;font-size:12pt;text-align:center;margin:2pt 0 8pt;}h3{font-family:'SimHei',sans-serif;font-size:11pt;margin:10pt 0 4pt;}table.g{width:100%;border-collapse:collapse;text-align:center;margin:6pt 0 10pt;}table.g th,table.g td{border:1pt solid #222;padding:3pt 5pt;}p{margin:3pt 0;}.br{page-break-before:always;}</style></head><body>";
+    list.forEach(function (ex, idx) {
+      if (idx > 0) h += '<p class="br"></p>';
+      h += "<h1>" + esc(ex.title) + "</h1><h2>" + esc(isAnswer ? (ex.code + " · 参考答案与评分标准") : ex.subtitle) + "</h2>";
+      if (!isAnswer) {
+        h += '<p style="text-align:center;">课程名称：《高等数学（上）》　考试时间：120 分钟　满分：100 分　考试形式：闭卷</p>';
+        h += '<p>学院：________　专业：________　班级：________　学号：__________　姓名：________</p>';
+        h += '<table class="g"><tr><th>题号</th><th>一</th><th>二</th><th>三</th><th>四</th><th>总分</th><th>评卷人</th></tr><tr><td>得分</td><td></td><td></td><td></td><td></td><td></td><td rowspan="2"></td></tr><tr><td>阅卷人</td><td></td><td></td><td></td><td></td><td></td></tr></table>';
+        h += "<h3>一、单项选择题（本大题共 8 小题，每小题 3 分，共 24 分）</h3>";
+        ex.mcqs.forEach(function (q, i) {
+          h += "<p>" + (i + 1) + ". " + esc(texToReadable(q.stem)) + "<br/>" + q.options.map(function (o, oi) { return "(" + letters[oi] + ") " + esc(texToReadable(o)); }).join("　　") + "</p>";
+        });
+        h += "<h3>二、填空题（本大题共 6 小题，每小题 3 分，共 18 分）</h3>";
+        ex.blanks.forEach(function (b, i) {
+          h += "<p>" + (i + 9) + ". " + esc(texToReadable(b.stem).replace(/___/g, "______________")) + "</p>";
+        });
+        h += '<p class="br"></p><h2>' + esc(ex.title) + "期末综合模拟试题（" + esc(ex.code) + "）</h2><hr/>";
+        h += "<h3>三、计算题（本大题共 8 小题，每小题 6 分，共 48 分）</h3>";
+        ex.computeQids.forEach(function (qid, i) {
+          const p = getProb(DATA, qid);
+          if (p) h += "<p>" + (i + 15) + ". " + esc(texToReadable(p.stem)).replace(/\n/g, " ") + "</p><p>&nbsp;</p>";
+        });
+        h += "<h3>四、证明题（本大题共 2 小题，每小题 5 分，共 10 分）</h3>";
+        ex.proofQids.forEach(function (qid, i) {
+          const p = getProb(DATA, qid);
+          if (p) h += "<p>" + (i + 23) + ". " + esc(texToReadable(p.stem)).replace(/\n/g, "<br/>") + "</p><p>&nbsp;</p>";
+        });
+      } else {
+        h += "<h3>一、单项选择题答案（每题 3 分，共 24 分）</h3>";
+        h += '<table class="g"><tr><th>题号</th>' + [1,2,3,4,5,6,7,8].map(function (n) { return "<th>" + n + "</th>"; }).join("") + "</tr><tr><td>答案</td>" + ex.mcqs.map(function (q) { return "<td><b>" + letters[q.answer] + "</b></td>"; }).join("") + "</tr></table>";
+        h += "<h3>二、填空题答案（每题 3 分，共 18 分）</h3>";
+        ex.blanks.forEach(function (b, i) { h += "<p>" + (i + 9) + ". " + esc(texToReadable(b.answer)) + "</p>"; });
+        h += "<h3>三、计算题解答（每题 6 分，共 48 分）</h3>";
+        ex.computeQids.forEach(function (qid, i) {
+          const p = getProb(DATA, qid);
+          if (p) h += "<p><b>" + (i + 15) + ". " + esc(p.title) + "</b><br/>" + esc(texToReadable(p.solution)).replace(/\n/g, "<br/>") + "</p>";
+        });
+        h += "<h3>四、证明题解答（每题 5 分，共 10 分）</h3>";
+        ex.proofQids.forEach(function (qid, i) {
+          const p = getProb(DATA, qid);
+          if (p) h += "<p><b>" + (i + 23) + ". " + esc(p.title) + "</b><br/>" + esc(texToReadable(p.solution)).replace(/\n/g, "<br/>") + "</p>";
+        });
+      }
+    });
+    h += "</body></html>";
+    return h;
+  }
+
+  function buildStandardExamMarkdown(DATA, paperIds, isAnswer) {
+    const letters = ["A", "B", "C", "D"];
+    const list = (DATA.standardExams || []).filter(function (ex) { return !paperIds || !paperIds.length || paperIds.indexOf(ex.id) !== -1; });
+    const lines = [];
+    list.forEach(function (ex, idx) {
+      if (idx > 0) lines.push("\n---\n");
+      lines.push("# " + ex.title + " " + (isAnswer ? (ex.code + " · 参考答案与评分标准") : ex.subtitle));
+      lines.push("");
+      if (!isAnswer) {
+        lines.push("> 课程名称：《高等数学（上）》 | 考试时间：120 分钟 | 满分：100 分 | 考试形式：闭卷");
+        lines.push("");
+        lines.push("## 一、单项选择题（本大题共 8 小题，每小题 3 分，共 24 分）");
+        ex.mcqs.forEach(function (q, i) {
+          lines.push((i + 1) + ". " + q.stem);
+          lines.push("   " + q.options.map(function (o, oi) { return "(" + letters[oi] + ") " + o; }).join("　"));
+        });
+        lines.push("\n## 二、填空题（本大题共 6 小题，每小题 3 分，共 18 分）");
+        ex.blanks.forEach(function (b, i) { lines.push((i + 9) + ". " + b.stem.replace(/___/g, "__________")); });
+        lines.push("\n## 三、计算题（本大题共 8 小题，每小题 6 分，共 48 分）");
+        ex.computeQids.forEach(function (qid, i) {
+          const p = getProb(DATA, qid);
+          if (p) lines.push((i + 15) + ". " + p.stem);
+        });
+        lines.push("\n## 四、证明题（本大题共 2 小题，每小题 5 分，共 10 分）");
+        ex.proofQids.forEach(function (qid, i) {
+          const p = getProb(DATA, qid);
+          if (p) lines.push((i + 23) + ". " + p.stem);
+        });
+      } else {
+        lines.push("## 一、单项选择题答案");
+        lines.push(ex.mcqs.map(function (q, i) { return (i + 1) + "." + letters[q.answer]; }).join("　"));
+        lines.push("\n## 二、填空题答案");
+        ex.blanks.forEach(function (b, i) { lines.push((i + 9) + ". " + b.answer); });
+        lines.push("\n## 三、计算题解答");
+        ex.computeQids.forEach(function (qid, i) {
+          const p = getProb(DATA, qid);
+          if (p) lines.push("### " + (i + 15) + ". " + p.title + "\n" + p.solution + "\n");
+        });
+        lines.push("\n## 四、证明题解答");
+        ex.proofQids.forEach(function (qid, i) {
+          const p = getProb(DATA, qid);
+          if (p) lines.push("### " + (i + 23) + ". " + p.title + "\n" + p.solution + "\n");
+        });
+      }
+      lines.push("");
+    });
+    return lines.join("\n");
+  }
+
+  // Pure Canvas 2D authentic off-white 2-page university printed exam photo renderer
+  function renderStandardExamPngPages(DATA, paperId) {
+    const ex = (DATA.standardExams || []).find(function (x) { return x.id === paperId; }) || (DATA.standardExams || [])[0];
+    if (!ex) return [];
+    const letters = ["A", "B", "C", "D"];
+    const W = 900, H = 1273, DPR = 2, PX = 54, IW = W - PX * 2;
+    const PAPER_BG = "#f6f4ec";
+    const HEI = "'SimHei', 'Heiti SC', 'PingFang SC', 'Microsoft YaHei', sans-serif";
+    const SONG = "'SimSun', 'Songti SC', 'STSong', 'Times New Roman', serif";
+    const MATH = "'Cambria Math', 'Times New Roman', 'SimSun', serif";
+
+    function newPage() {
+      const c = document.createElement("canvas");
+      c.width = W * DPR;
+      c.height = H * DPR;
+      const ctx = c.getContext("2d");
+      ctx.scale(DPR, DPR);
+      ctx.fillStyle = PAPER_BG;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#111111";
+      ctx.strokeStyle = "#222222";
+      return { c: c, ctx: ctx };
+    }
+
+    // ---- PAGE 1 ----
+    const pg1 = newPage();
+    let ctx = pg1.ctx;
+    ctx.textAlign = "center";
+    ctx.font = "800 32px " + HEI;
+    ctx.fillText(ex.title, W / 2, 72);
+    ctx.font = "700 22px " + HEI;
+    ctx.fillText(ex.subtitle, W / 2, 108);
+    ctx.font = "600 15px " + HEI;
+    ctx.fillText("课程名称：《高等数学（上）》   考试时间：120 分钟   满分：100 分   考试形式：闭卷", W / 2, 138);
+    ctx.textAlign = "left";
+    ctx.font = "400 15px " + SONG;
+    ctx.fillText("学院：__________  专业：__________  班级：________  学号：____________  姓名：________", PX, 168);
+
+    // 3-row grading box
+    const gx = PX, gy = 180, gw = IW, cols = [88, 106, 106, 106, 106, 118, IW - 630];
+    const rowH = 30;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(gx, gy, gw, rowH * 3);
+    ctx.beginPath();
+    ctx.moveTo(gx, gy + rowH); ctx.lineTo(gx + gw, gy + rowH);
+    ctx.moveTo(gx, gy + rowH * 2); ctx.lineTo(gx + gw - cols[6], gy + rowH * 2);
+    let cx = gx;
+    const hdrs = ["题号", "一", "二", "三", "四", "总分", "评卷人"];
+    for (let i = 0; i < cols.length; i++) {
+      if (i > 0) { ctx.moveTo(cx, gy); ctx.lineTo(cx, gy + rowH * 3); }
+      cx += cols[i];
+    }
+    ctx.stroke();
+    ctx.textAlign = "center";
+    cx = gx;
+    for (let i = 0; i < cols.length; i++) {
+      ctx.font = "700 15px " + HEI;
+      ctx.fillText(hdrs[i], cx + cols[i] / 2, gy + 20);
+      cx += cols[i];
+    }
+    ctx.font = "400 15px " + SONG;
+    ctx.fillText("得分", gx + cols[0] / 2, gy + rowH + 20);
+    ctx.fillText("阅卷人", gx + cols[0] / 2, gy + rowH * 2 + 20);
+    ctx.textAlign = "left";
+
+    // Section 1: MCQs
+    let y = gy + rowH * 3 + 32;
+    ctx.font = "700 17px " + HEI;
+    ctx.fillText("一、单项选择题（本大题共 8 小题，每小题 3 分，共 24 分）", PX, y);
+    y += 28;
+    ex.mcqs.forEach(function (q, i) {
+      ctx.font = "400 16px " + MATH;
+      const lines = wrapTextLines(ctx, (i + 1) + ". " + texToReadable(q.stem), IW);
+      lines.forEach(function (ln) { ctx.fillText(ln, PX, y); y += 23; });
+      if (q.cols === 4) {
+        const step = (IW - 26) / 4;
+        q.options.forEach(function (o, oi) {
+          ctx.fillText("(" + letters[oi] + ") " + texToReadable(o), PX + 22 + oi * step, y);
+        });
+        y += 27;
+      } else {
+        const step = (IW - 26) / 2;
+        q.options.forEach(function (o, oi) {
+          const col = oi % 2;
+          const row = Math.floor(oi / 2);
+          ctx.fillText("(" + letters[oi] + ") " + texToReadable(o), PX + 22 + col * step, y + row * 24);
+        });
+        y += 51;
+      }
+      y += 4;
+    });
+
+    // Section 2: Fill-ins
+    y += 14;
+    ctx.font = "700 17px " + HEI;
+    ctx.fillText("二、填空题（本大题共 6 小题，每小题 3 分，共 18 分）", PX, y);
+    y += 30;
+    ctx.font = "400 16px " + MATH;
+    ex.blanks.forEach(function (b, i) {
+      const txt = (i + 9) + ". " + texToReadable(b.stem).replace(/___/g, "______________");
+      const lines = wrapTextLines(ctx, txt, IW);
+      lines.forEach(function (ln) { ctx.fillText(ln, PX, y); y += 30; });
+      y += 6;
+    });
+
+    ctx.textAlign = "center";
+    ctx.font = "400 13px " + SONG;
+    ctx.fillText(ex.title + "期末综合模拟试题（" + ex.code + "）   第 1 页（共 2 页）", W / 2, H - 36);
+
+    // ---- PAGE 2 ----
+    const pg2 = newPage();
+    ctx = pg2.ctx;
+    ctx.textAlign = "center";
+    ctx.font = "800 24px " + HEI;
+    ctx.fillText(ex.title + "期末综合模拟试题", W / 2, 74);
+    ctx.font = "700 21px " + HEI;
+    ctx.fillText("（" + ex.code + " · " + ex.shortTitle + "）", W / 2, 108);
+    ctx.beginPath(); ctx.moveTo(PX, 128); ctx.lineTo(W - PX, 128); ctx.lineWidth = 1.5; ctx.stroke();
+
+    ctx.textAlign = "left";
+    let y2 = 166;
+    ctx.font = "700 17px " + HEI;
+    ctx.fillText("三、计算题（本大题共 8 小题，每小题 6 分，共 48 分）", PX, y2);
+    y2 += 34;
+    ctx.font = "400 16.5px " + MATH;
+    ex.computeQids.forEach(function (qid, i) {
+      const p = getProb(DATA, qid);
+      if (!p) return;
+      const lines = wrapTextLines(ctx, (i + 15) + ". " + texToReadable(p.stem).replace(/\n+/g, " "), IW);
+      lines.forEach(function (ln) { ctx.fillText(ln, PX, y2); y2 += 25; });
+      y2 += 48;
+    });
+
+    y2 += 18;
+    ctx.font = "700 17px " + HEI;
+    ctx.fillText("四、证明题（本大题共 2 小题，每小题 5 分，共 10 分）", PX, y2);
+    y2 += 36;
+    ctx.font = "400 16.5px " + MATH;
+    ex.proofQids.forEach(function (qid, i) {
+      const p = getProb(DATA, qid);
+      if (!p) return;
+      const lines = wrapTextLines(ctx, (i + 23) + ". " + texToReadable(p.stem).replace(/\n+/g, " "), IW);
+      lines.forEach(function (ln) { ctx.fillText(ln, PX, y2); y2 += 26; });
+      y2 += 56;
+    });
+
+    ctx.textAlign = "center";
+    ctx.font = "400 13px " + SONG;
+    ctx.fillText(ex.title + "期末综合模拟试题（" + ex.code + "）   第 2 页（共 2 页）", W / 2, H - 36);
+
+    return [
+      { filename: "高数上_标准期末试卷_" + ex.code + "_第1页.png", dataUrl: pg1.c.toDataURL("image/png"), width: pg1.c.width, height: pg1.c.height },
+      { filename: "高数上_标准期末试卷_" + ex.code + "_第2页.png", dataUrl: pg2.c.toDataURL("image/png"), width: pg2.c.width, height: pg2.c.height },
+    ];
+  }
+
+  function openStandardModal(DATA, presetPaperId) {
+    closeModal();
+    const exams = DATA.standardExams || [];
+    if (!exams.length) return;
+    let selected = new Set();
+    if (presetPaperId === "ALL") exams.forEach(function (e) { selected.add(e.id); });
+    else if (exams.some(function (e) { return e.id === presetPaperId; })) selected.add(presetPaperId);
+    else selected.add(exams[0].id);
+
+    const backdrop = document.createElement("div");
+    backdrop.className = "export-modal-backdrop";
+    backdrop.id = "calcStandardExportBackdrop";
+
+    const modal = document.createElement("div");
+    modal.className = "export-modal";
+    modal.id = "calcStandardExportModal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+
+    let html = '<div class="row-between"><strong>🏛️ 高校标准黑白印刷期末卷导出（100 分 · 24 题 · 2 页 A4）</strong><button type="button" class="btn sm" id="stdClose">✕ 关闭</button></div>';
+    html += '<div class="row"><button type="button" class="btn sm gold" id="stdSelAll">全部 5 套 (120 题)</button><span class="badge accent" id="stdBadge"></span></div>';
+    html += '<div class="export-sheet-grid">';
+    exams.forEach(function (ex) {
+      html += '<label class="export-sheet-opt essence"><input type="checkbox" data-stdchk="' + ex.id + '"' + (selected.has(ex.id) ? " checked" : "") + '/><span><strong>' + esc(ex.code) + "</strong> · " + esc(ex.shortTitle) + ' <small class="muted">(24题/100分)</small></span></label>';
+    });
+    html += "</div>";
+    html += '<div class="grid-2">';
+    html += '  <button type="button" class="btn gold" id="stdGenPng">🖼️ 生成仿印刷试卷照片 (第1+2页 PNG)</button>';
+    html += '  <button type="button" class="btn primary" id="stdPrintExam">🖨️ 打印 / 导出 2 页 A4 试题卷 PDF</button>';
+    html += '  <button type="button" class="btn" id="stdPrintAns">✅ 打印 / 导出参考答案 PDF</button>';
+    html += '  <button type="button" class="btn" id="stdDlDoc">📘 导出 Word 试题卷 (.doc)</button>';
+    html += '  <button type="button" class="btn" id="stdDlAnsDoc">📘 导出 Word 参考答案 (.doc)</button>';
+    html += '  <button type="button" class="btn" id="stdDlHtml">🌐 下载独立排版试题 (.html)</button>';
+    html += "</div>";
+    html += '<button type="button" class="btn sm" id="stdDlMd">📝 下载 Markdown 源码 (.md，含完整 LaTeX)</button>';
+    html += '<div id="stdStatus" class="small muted"></div>';
+    html += '<div id="stdPreview" class="export-png-preview"></div>';
+
+    modal.innerHTML = html;
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    document.body.style.overflow = "hidden";
+
+    const badge = modal.querySelector("#stdBadge");
+    const status = modal.querySelector("#stdStatus");
+    const preview = modal.querySelector("#stdPreview");
+
+    function syncBadge() {
+      badge.textContent = "已选 " + selected.size + " 套 · 共 " + (selected.size * 24) + " 题";
+    }
+    syncBadge();
+
+    modal.querySelectorAll("[data-stdchk]").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        const id = cb.getAttribute("data-stdchk");
+        if (cb.checked) selected.add(id); else selected.delete(id);
+        syncBadge();
+      });
+    });
+    modal.querySelector("#stdSelAll").addEventListener("click", function () {
+      exams.forEach(function (e) { selected.add(e.id); });
+      modal.querySelectorAll("[data-stdchk]").forEach(function (cb) { cb.checked = true; });
+      syncBadge();
+    });
+
+    function openPrintOrDownload(docHtml, fallbackName) {
+      const win = window.open("", "_blank");
+      if (win && win.document) {
+        win.document.open(); win.document.write(docHtml); win.document.close();
+        setTimeout(function () { try { win.focus(); win.print(); } catch (e) {} }, 260);
+        status.textContent = "✅ 已打开仿印刷 A4 打印窗口，选择「另存为 PDF」即可！";
+      } else {
+        downloadBlob(docHtml, fallbackName, "text/html;charset=utf-8");
+        status.textContent = "⚠ 弹窗被拦截，已自动下载 HTML 排版卷，双击打开后 Ctrl+P 即可存 PDF。";
+      }
+    }
+
+    modal.querySelector("#stdGenPng").addEventListener("click", function () {
+      const ids = Array.from(selected);
+      if (!ids.length) { status.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
+      status.textContent = "正在生成仿印刷米白试卷照片…";
+      setTimeout(function () {
+        const allImgs = [];
+        ids.forEach(function (id) {
+          renderStandardExamPngPages(DATA, id).forEach(function (im) { allImgs.push(im); });
+        });
+        status.textContent = "✅ 已生成 " + allImgs.length + " 张仿印刷试卷照片（电脑点下载，手机长按保存相册）";
+        let ph = "";
+        allImgs.forEach(function (im, i) {
+          ph += '<div class="export-png-card"><div class="row-between small"><strong>' + esc(im.filename) + '</strong><span>' + im.width + "×" + im.height + 'px</span><button type="button" class="btn sm primary" data-stdpng="' + i + '">下载此页</button></div><img src="' + im.dataUrl + '" alt="' + esc(im.filename) + '"/></div>';
+        });
+        preview.innerHTML = ph;
+        preview.querySelectorAll("[data-stdpng]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            const im = allImgs[Number(b.getAttribute("data-stdpng"))];
+            if (im) downloadDataUrl(im.dataUrl, im.filename);
+          });
+        });
+      }, 20);
+    });
+
+    modal.querySelector("#stdPrintExam").addEventListener("click", function () {
+      const ids = Array.from(selected);
+      if (!ids.length) { status.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
+      openPrintOrDownload(buildStandardExamHtml(DATA, ids), "高数上_标准期末试卷_" + ids.join("+") + ".html");
+    });
+    modal.querySelector("#stdPrintAns").addEventListener("click", function () {
+      const ids = Array.from(selected);
+      if (!ids.length) { status.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
+      openPrintOrDownload(buildStandardAnswerHtml(DATA, ids), "高数上_标准期末试卷_" + ids.join("+") + "_参考答案.html");
+    });
+    modal.querySelector("#stdDlDoc").addEventListener("click", function () {
+      const ids = Array.from(selected);
+      if (!ids.length) { status.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
+      downloadBlob(buildStandardExamWordHtml(DATA, ids, false), "高数上_标准期末试卷_" + ids.join("+") + ".doc", "application/msword;charset=utf-8");
+      status.textContent = "✅ 已导出 Word 标准试题卷（Word / WPS 直接打开）。";
+    });
+    modal.querySelector("#stdDlAnsDoc").addEventListener("click", function () {
+      const ids = Array.from(selected);
+      if (!ids.length) { status.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
+      downloadBlob(buildStandardExamWordHtml(DATA, ids, true), "高数上_标准期末试卷_" + ids.join("+") + "_参考答案.doc", "application/msword;charset=utf-8");
+      status.textContent = "✅ 已导出 Word 参考答案。";
+    });
+    modal.querySelector("#stdDlHtml").addEventListener("click", function () {
+      const ids = Array.from(selected);
+      if (!ids.length) { status.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
+      downloadBlob(buildStandardExamHtml(DATA, ids), "高数上_标准期末试卷_" + ids.join("+") + ".html", "text/html;charset=utf-8");
+      status.textContent = "✅ 已下载独立 2 页 A4 HTML 试卷。";
+    });
+    modal.querySelector("#stdDlMd").addEventListener("click", function () {
+      const ids = Array.from(selected);
+      if (!ids.length) { status.textContent = "⚠ 请至少选择 1 套试卷！"; return; }
+      downloadBlob(buildStandardExamMarkdown(DATA, ids, false), "高数上_标准期末试卷_" + ids.join("+") + ".md", "text/markdown;charset=utf-8");
+      status.textContent = "✅ 已下载 Markdown 试题源码。";
+    });
+
+    modal.querySelector("#stdClose").addEventListener("click", closeModal);
+    backdrop.addEventListener("click", function (e) { if (e.target === backdrop) closeModal(); });
+    const keyListener = function (e) { if (e.key === "Escape") closeModal(); };
+    window.addEventListener("keydown", keyListener);
+    activeBackdrop = { backdrop: backdrop, keyListener: keyListener };
+  }
+
   global.CALC_EXPORT = {
     collectSections: collectSections,
     texToReadable: texToReadable,
@@ -885,6 +1482,12 @@
     buildWordHtml: buildWordHtml,
     buildMarkdown: buildMarkdown,
     openModal: openModal,
+    buildStandardExamHtml: buildStandardExamHtml,
+    buildStandardAnswerHtml: buildStandardAnswerHtml,
+    buildStandardExamWordHtml: buildStandardExamWordHtml,
+    buildStandardExamMarkdown: buildStandardExamMarkdown,
+    renderStandardExamPngPages: renderStandardExamPngPages,
+    openStandardModal: openStandardModal,
     closeModal: closeModal,
   };
 })(window);
